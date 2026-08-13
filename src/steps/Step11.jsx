@@ -4,6 +4,12 @@ import { runAllSensitivityTests, runDegradeParameterTest, computeTotals, rankHyp
 
 const DEGRADE_DEFAULTS = { constraintId: '', scenario: 'central', factor: '10', deficitPersists: true, affectedItems: [], result: null };
 
+// A run is "degradable" iff a numeric value was present. Not-degradable runs carry
+// no robust/not-robust verdict — the absence of a value is the finding, not an
+// insensitivity result. Legacy runs saved before the `status` field existed fall
+// back to their `preserved` flag.
+const isDegradable = (run) => (run.status ? run.status !== 'not_degradable' : true);
+
 export default function Step11({ project, onUpdate }) {
   const s = project.ach.step11;
   const step9Locked = project.ach.step9.locked;
@@ -148,7 +154,7 @@ export default function Step11({ project, onUpdate }) {
                     testHRuns: [...(s.testHRuns || []), run],
                   },
                 },
-                auditLog: [...project.auditLog, { ts: now, action: 'Test H run', detail: `${run.constraintLabel} /${run.factor}x — preserved: ${run.preserved}` }],
+                auditLog: [...project.auditLog, { ts: now, action: 'Test H run', detail: `${run.constraintLabel} /${run.factor}x — status: ${run.status}` }],
               };
               onUpdate(updated);
               setDegrade(DEGRADE_DEFAULTS);
@@ -282,10 +288,17 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
               <span className="font-mono text-amber-300">{rawValue || '—'}</span>
               {selectedParam?.source && <span className="text-xs text-gray-500">({selectedParam.source})</span>}
             </div>
-            <div className="flex items-center gap-4">
-              <span className="text-gray-400">Degraded value (÷{degrade.factor}):</span>
-              <span className="font-mono text-orange-300">{previewDegraded || '—'}</span>
-            </div>
+            {numMatch ? (
+              <div className="flex items-center gap-4">
+                <span className="text-gray-400">Degraded value (÷{degrade.factor}):</span>
+                <span className="font-mono text-orange-300">{previewDegraded || '—'}</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-slate-400">
+                <span className="inline-block px-2 py-0.5 rounded bg-slate-700/60 text-slate-300 text-xs font-semibold">Not degradable</span>
+                <span className="text-xs">No numeric value present — this parameter cannot be degraded.</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -342,45 +355,83 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
         </Button>
       </div>
 
-      {/* Saved Test H runs */}
-      {savedRuns.length > 0 && (
-        <div className="mt-6 pt-4 border-t border-gray-700 space-y-3">
-          <h4 className="text-sm font-semibold text-gray-300">Previous Test H Runs</h4>
-          {savedRuns.map((run, idx) => (
-            <div key={idx} className={`border-l-4 ${run.preserved ? 'border-emerald-600' : 'border-red-600'} pl-3 py-2`}>
-              <div className="flex justify-between items-start">
-                <div className="space-y-1 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-amber-300">{run.constraintLabel}</span>
-                    <Badge color="amber">{run.scenario}</Badge>
-                    <span className="text-gray-400">÷{run.factor}x</span>
-                    <span className={`font-bold ${run.preserved ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {run.preserved ? '✓ Robust' : '⚠ Ranking changed'}
-                    </span>
-                  </div>
-                  <div className="text-gray-400 font-mono text-xs">
-                    {run.originalValue} → {run.degradedValue}
-                  </div>
-                  <div className="text-gray-400 text-xs">
-                    Deficit: <span className={run.deficitPersists ? 'text-orange-400' : 'text-emerald-400'}>
-                      {run.deficitPersists ? 'persists' : 'disappears'}
-                    </span>
-                    {!run.deficitPersists && run.affectedItems.length > 0 && (
-                      <span className="ml-2 text-amber-400">Rescored: {run.affectedItems.join(', ')}</span>
-                    )}
-                  </div>
-                  {run.newRanking && (
-                    <div className="text-xs text-gray-400">
-                      New ranking: {run.newRanking.map((h, i) => `#${i + 1} ${h.id}(${h.score})`).join(' > ')}
+      {/* Saved Test H runs — degradable runs and not-degradable parameters are
+          kept in separate lists with distinct styling. Not-degradable parameters
+          carry no robust/not-robust verdict and are excluded from the tested count. */}
+      {savedRuns.length > 0 && (() => {
+        const withIdx = savedRuns.map((run, idx) => ({ run, idx }));
+        const degraded = withIdx.filter(({ run }) => isDegradable(run));
+        const notDegradable = withIdx.filter(({ run }) => !isDegradable(run));
+        return (
+          <div className="mt-6 pt-4 border-t border-gray-700 space-y-5">
+            {degraded.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-300">
+                  Previous Test H Runs <span className="text-gray-500 font-normal">({degraded.length} parameter{degraded.length === 1 ? '' : 's'} tested)</span>
+                </h4>
+                {degraded.map(({ run, idx }) => (
+                  <div key={idx} className={`border-l-4 ${run.preserved ? 'border-emerald-600' : 'border-red-600'} pl-3 py-2`}>
+                    <div className="flex justify-between items-start">
+                      <div className="space-y-1 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-amber-300">{run.constraintLabel}</span>
+                          <Badge color="amber">{run.scenario}</Badge>
+                          <span className="text-gray-400">÷{run.factor}x</span>
+                          <span className={`font-bold ${run.preserved ? 'text-emerald-400' : 'text-red-400'}`}>
+                            {run.preserved ? '✓ Robust' : '⚠ Ranking changed'}
+                          </span>
+                        </div>
+                        <div className="text-gray-400 font-mono text-xs">
+                          {run.originalValue} → {run.degradedValue}
+                        </div>
+                        <div className="text-gray-400 text-xs">
+                          Deficit: <span className={run.deficitPersists ? 'text-orange-400' : 'text-emerald-400'}>
+                            {run.deficitPersists ? 'persists' : 'disappears'}
+                          </span>
+                          {!run.deficitPersists && run.affectedItems.length > 0 && (
+                            <span className="ml-2 text-amber-400">Rescored: {run.affectedItems.join(', ')}</span>
+                          )}
+                        </div>
+                        {run.newRanking && (
+                          <div className="text-xs text-gray-400">
+                            New ranking: {run.newRanking.map((h, i) => `#${i + 1} ${h.id}(${h.score})`).join(' > ')}
+                          </div>
+                        )}
+                      </div>
+                      <button onClick={() => onDeleteRun(idx)} className="text-gray-600 hover:text-red-400 text-xs ml-3 shrink-0">✕</button>
                     </div>
-                  )}
-                </div>
-                <button onClick={() => onDeleteRun(idx)} className="text-gray-600 hover:text-red-400 text-xs ml-3 shrink-0">✕</button>
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            )}
+
+            {notDegradable.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold text-slate-400">
+                  Not degradable — no numeric value <span className="text-slate-500 font-normal">(excluded from tested count)</span>
+                </h4>
+                {notDegradable.map(({ run, idx }) => (
+                  <div key={idx} className="border-l-4 border-slate-600 bg-slate-800/30 pl-3 py-2 rounded-r">
+                    <div className="flex justify-between items-start">
+                      <div className="space-y-1 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-slate-300">{run.constraintLabel}</span>
+                          <Badge color="amber">{run.scenario}</Badge>
+                          <span className="inline-block px-2 py-0.5 rounded bg-slate-700/60 text-slate-300 text-xs font-semibold">Not degradable</span>
+                        </div>
+                        <div className="text-slate-500 text-xs">
+                          No numeric value present — this parameter cannot be degraded, so no robustness verdict applies. The absence of a defensible value is itself the finding.
+                        </div>
+                      </div>
+                      <button onClick={() => onDeleteRun(idx)} className="text-gray-600 hover:text-red-400 text-xs ml-3 shrink-0">✕</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </Card>
   );
 }

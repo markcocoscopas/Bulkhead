@@ -108,18 +108,29 @@ export default function Step12({ project, onUpdate }) {
                           </td>
                         </tr>
                       )}
-                      {testHRuns.map((run, idx) => (
-                        <tr key={idx} className="border-t border-gray-700/50">
-                          <td className="py-1.5 pr-4 text-gray-300">
-                            Test H run {idx + 1}: {run.constraintLabel} ÷{run.factor}x
-                          </td>
-                          <td className="py-1.5 text-center">
-                            <span className={`px-2 py-0.5 rounded text-xs font-bold ${run.preserved ? 'bg-emerald-900/60 text-emerald-300' : 'bg-red-900/60 text-red-300'}`}>
-                              {run.preserved ? 'Yes' : 'No'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                      {testHRuns.map((run, idx) => {
+                        // Not-degradable runs (no numeric value) carry no preserved
+                        // verdict — render distinctly rather than as a Yes/No pass.
+                        const degradable = run.status ? run.status !== 'not_degradable' : true;
+                        return (
+                          <tr key={idx} className="border-t border-gray-700/50">
+                            <td className="py-1.5 pr-4 text-gray-300">
+                              Test H run {idx + 1}: {run.constraintLabel} ÷{run.factor}x
+                            </td>
+                            <td className="py-1.5 text-center">
+                              {degradable ? (
+                                <span className={`px-2 py-0.5 rounded text-xs font-bold ${run.preserved ? 'bg-emerald-900/60 text-emerald-300' : 'bg-red-900/60 text-red-300'}`}>
+                                  {run.preserved ? 'Yes' : 'No'}
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-700/60 text-slate-300">
+                                  Not degradable
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

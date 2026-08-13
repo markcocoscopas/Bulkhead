@@ -282,6 +282,10 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
   const baseRanking = rankHypotheses(computeTotals(baseMatrix, allEvidenceIds, hypothesisIds));
 
   let newRanking = baseRanking;
+  // NOTE: `preserved` is only meaningful when `status !== 'not_degradable'`.
+  // For a not-degradable parameter (no numeric value) it retains this default
+  // `true` but carries no analytical meaning — consumers must branch on `status`
+  // first. See the `status` field below.
   let preserved = true;
   let scoresAfter = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
 
@@ -304,6 +308,14 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
   const constraintIdx = (project.cbef.step2.constraints || []).findIndex(c => c.id === constraintId);
   const constraintLabel = `C${constraintIdx + 1} — ${constraint.name}`;
 
+  // Three-way outcome. A missing numeric value (numMatch === null, which includes
+  // an empty cell) is NOT degradable and must never be reported as "robust" — its
+  // absence is itself the analytical finding. Only when a value is present does the
+  // held/shifted distinction apply.
+  const status = !numMatch
+    ? 'not_degradable'
+    : (preserved ? 'degraded_held' : 'degraded_shifted');
+
   return {
     constraintId,
     constraintLabel,
@@ -316,6 +328,7 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
     before: baseRanking,
     newRanking: deficitPersists ? null : newRanking,
     preserved,
+    status,
     scoresBefore: computeTotals(baseMatrix, allEvidenceIds, hypothesisIds),
     scoresAfter,
   };

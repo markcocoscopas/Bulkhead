@@ -231,11 +231,19 @@ export function generateMarkdown(project) {
     // Test H results
     const testHRuns = ach.step11.testHRuns || [];
     if (testHRuns.length) {
-      lines.push('#### Test H: Degrade Key Parameter (all runs)');
+      // Not-degradable runs (no numeric value) are excluded from the tested count;
+      // their absence of a value is the finding, not a robustness result.
+      const isDegradable = (run) => (run.status ? run.status !== 'not_degradable' : true);
+      const testedCount = testHRuns.filter(isDegradable).length;
+      lines.push(`#### Test H: Degrade Key Parameter (${testedCount} parameter${testedCount === 1 ? '' : 's'} tested; ${testHRuns.length} run${testHRuns.length === 1 ? '' : 's'} total)`);
       for (const run of testHRuns) {
         lines.push('');
         lines.push(`**Parameter:** ${run.constraintLabel} — ${run.scenario} scenario`);
         lines.push(`**Original value:** ${run.originalValue}`);
+        if (!isDegradable(run)) {
+          lines.push(`**Result:** Not degradable — no numeric value present. This parameter cannot be degraded, so no robustness verdict applies; the absence of a defensible value is itself the finding.`);
+          continue;
+        }
         lines.push(`**Degradation factor:** ${run.factor}x`);
         lines.push(`**Degraded value:** ${run.degradedValue}`);
         lines.push(`**Deficit persists:** ${run.deficitPersists ? 'Yes' : 'No'}`);
@@ -488,10 +496,18 @@ export function generatePDF(project) {
     // Test H runs
     const testHRuns = ach.step11?.testHRuns || [];
     if (testHRuns.length) {
-      addLine('Test H: Degrade Key Parameter — all runs', 9, true, [200, 160, 80]);
+      // Not-degradable runs (no numeric value) are excluded from the tested count.
+      const isDegradable = (run) => (run.status ? run.status !== 'not_degradable' : true);
+      const testedCount = testHRuns.filter(isDegradable).length;
+      addLine(`Test H: Degrade Key Parameter — ${testedCount} tested, ${testHRuns.length} run(s) total`, 9, true, [200, 160, 80]);
       for (const run of testHRuns) {
         checkPage(20);
         addLine(`Parameter: ${run.constraintLabel} (${run.scenario})`, 8, true, [200, 180, 120], 4);
+        if (!isDegradable(run)) {
+          addLine(`Original value: ${run.originalValue || '(none)'}`, 8, false, [180, 180, 180], 8);
+          addLine('Not degradable - no numeric value present; no robustness verdict applies.', 8, false, [150, 160, 175], 8);
+          continue;
+        }
         addLine(`${run.originalValue} -> ${run.degradedValue} (/${run.factor}x)`, 8, false, [180, 180, 180], 8);
         addLine(`Deficit persists: ${run.deficitPersists ? 'Yes' : 'No'}  |  Ranking preserved: ${run.preserved ? 'Yes' : 'No'}`, 8, false, run.preserved ? [100, 200, 120] : [220, 100, 100], 8);
         if (!run.deficitPersists && run.affectedItems.length) {

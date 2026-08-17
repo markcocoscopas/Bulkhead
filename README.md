@@ -1,16 +1,93 @@
-# React + Vite
+# DBCHE — Double-Blind Constraint and Hypothesis Evaluator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A local-first analytical tool that enforces a **structural separation between evidence generation and hypothesis evaluation**. Evidence is generated blind to the hypotheses; hypotheses are then evaluated blind to how the evidence was produced. The separation is made permanent and irreversible at a point in the workflow called **THE WALL**, so conclusions cannot be retrofitted to the evidence.
 
-Currently, two official plugins are available:
+The tool combines two established methods:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Stage 1 — CBEF** (Constraint-Based Evidence Framework): derive evidence from physical/operational constraints, scenarios, and bottlenecks — without reference to any hypothesis.
+- **THE WALL**: a one-way commit. Once crossed, Stage 1 is frozen and cannot be edited.
+- **Stage 2 — ACH** (Analysis of Competing Hypotheses): score the frozen evidence against competing hypotheses in a matrix, then subject the result to automated sensitivity testing.
 
-## React Compiler
+Everything runs client-side in the browser. Projects are stored locally in **IndexedDB** — no server, no account, no data leaves the machine.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Workflow (12 steps)
 
-## Expanding the ESLint configuration
+**Stage 1 — CBEF**
+1. Problem Bounding
+2. Constraint Identification
+3. Parameter Estimation
+4. Bounded Scenario Modelling
+5. Bottleneck Identification
+6. Evidence Item Generation
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**⚡ THE WALL — permanent, irreversible separation point**
+
+**Stage 2 — ACH**
+7. Hypotheses
+8. Additional Evidence Items
+9. Matrix Scoring
+10. Diagnosticity Analysis
+11. Sensitivity Analysis
+12. Results & Reporting
+
+## Sensitivity analysis
+
+Step 11 runs a battery of robustness checks on the scored matrix, including:
+
+- **Tests A–F** — automated stressors (remove contested items, collapse correlated clusters, be maximally generous to the leading / to each hypothesis, and combined/extreme stress tests).
+- **Custom item-removal test** — check ranking robustness against an arbitrary subset of evidence.
+- **Test H — Degrade Key Parameter** — a read-only "what-if" that reduces a constraint parameter value by a chosen factor and reruns the matrix. Parameters with **no numeric value present are reported as _not degradable_** — a deliberate distinction from parameters that were degraded without effect, because an unbound constraint cell is itself an analytical finding, not an insensitivity result. Not-degradable parameters are excluded from "parameters tested" counts across the UI and exports.
+
+Results export to **Markdown** and **PDF** (via jsPDF).
+
+## Tech stack
+
+- **[Vite](https://vite.dev/)** 8 — dev server and build
+- **[React](https://react.dev/)** 19
+- **[Tailwind CSS](https://tailwindcss.com/)** 4
+- **[Dexie](https://dexie.org/)** 4 — IndexedDB persistence
+- **[jsPDF](https://github.com/parallax/jsPDF)** — PDF export
+- **[lucide-react](https://lucide.dev/)** — icons
+
+## Getting started
+
+Requires Node.js 20.19+ (or 22.12+ / 24+). Node's built-in test runner is used, so no test dependencies are installed.
+
+```bash
+npm install      # install dependencies
+npm run dev      # start the dev server (http://localhost:5173)
+npm run build    # production build to dist/
+npm run preview  # serve the production build locally
+npm run lint     # run ESLint
+npm test         # run the test suite (Node built-in runner)
+```
+
+## Testing
+
+Unit tests use Node's built-in test runner (`node:test` + `node:assert`) — no Vitest/Jest, no extra install. Test files live alongside source as `*.test.js`.
+
+```bash
+npm test
+```
+
+The current suite pins the Test H three-way status reporting (`not_degradable` / `degraded_held` / `degraded_shifted`), guarding two behaviours in particular: that an empty constraint value is reported as *not degradable* rather than silently "robust", and that a populated value (including one with thousands separators, e.g. `5,600 g`) is actually degraded rather than passed through unchanged.
+
+## Project structure
+
+```
+src/
+  App.jsx                Root app + routing between home and workspace
+  ProjectHome.jsx        Project list / new / import
+  ProjectWorkspace.jsx   Wizard shell hosting the 12 steps
+  db.js                  Dexie schema + project persistence (IndexedDB)
+  importEngine.js        CSV import (constraints, evidence, etc.)
+  export.js              Markdown + PDF export
+  sensitivity.js         Sensitivity-analysis engine (Step 11)
+  sensitivity.test.js    Tests for the sensitivity engine
+  components/            Shared UI (StepNav, ImportPanel, ui primitives)
+  steps/                 Step1–Step12 + TheWall
+```
+
+## Data & privacy
+
+DBCHE is fully client-side. Projects persist in the browser's IndexedDB on the local machine; nothing is transmitted to any server. Use the JSON export/import to move a project between machines or to back it up.

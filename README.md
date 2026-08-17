@@ -51,10 +51,38 @@ Results export to **Markdown** and **PDF** (via jsPDF).
 
 ## Getting started
 
-Requires Node.js 20.19+ (or 22.12+ / 24+). Node's built-in test runner is used, so no test dependencies are installed.
+**Prerequisites:** [Node.js](https://nodejs.org/) 20.19+ (or 22.12+ / 24+), which includes `npm`. No database or server is required — the app runs entirely in the browser. Node's built-in test runner is used, so there are no test dependencies to install.
+
+### Install
 
 ```bash
-npm install      # install dependencies
+git clone https://github.com/markcocoscopas/dbche.git
+cd dbche
+npm install
+```
+
+### Run (development)
+
+```bash
+npm run dev
+```
+
+Then open the URL it prints — by default **http://localhost:5173**. The dev server has hot-reload, so edits appear immediately. Your projects are saved in the browser's local storage (IndexedDB), so they persist across restarts on the same machine and browser.
+
+### Run (production build)
+
+To build the optimized static site and preview it locally:
+
+```bash
+npm run build      # outputs to dist/
+npm run preview    # serves dist/ at a local URL
+```
+
+The contents of `dist/` are static files and can be hosted on any static host (or opened via a simple static server) — no backend needed.
+
+### All scripts
+
+```bash
 npm run dev      # start the dev server (http://localhost:5173)
 npm run build    # production build to dist/
 npm run preview  # serve the production build locally

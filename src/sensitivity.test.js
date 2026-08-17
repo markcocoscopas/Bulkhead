@@ -71,3 +71,16 @@ test('populated aggressive_value never reports not_degradable', () => {
   // The leading number was extracted and divided (5600 / 10 -> 560).
   assert.match(result.degradedValue, /560/);
 });
+
+// A value with a thousands separator must actually be degraded in the output.
+// Before the fix, numMatch was computed on the comma-stripped string but the
+// substitution ran against the original, so "5,600 g" came back unchanged.
+test('thousands-separated value is degraded, not left unchanged', () => {
+  const project = makeProject('5,600 g');
+  const result = runDegradeParameterTest(project, 'c1', 'aggressive', 10, true, []);
+
+  assert.notEqual(result.status, 'not_degradable');
+  // 5,600 / 10 -> 560. The degraded value must differ from the original.
+  assert.notEqual(result.degradedValue, result.originalValue);
+  assert.match(result.degradedValue, /560/);
+});

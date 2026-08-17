@@ -257,8 +257,13 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
   const param = constraint[scenario] || {};
   const originalValue = param.value || '';
 
-  // Attempt numeric parse of leading number (handles "5,600g", "150 blocks/day", "1.2e4 m/s")
-  const numMatch = originalValue.replace(/,/g, '').match(/^([+-]?\d+\.?\d*(?:e[+-]?\d+)?)/i);
+  // Attempt numeric parse of leading number (handles "5,600g", "150 blocks/day", "1.2e4 m/s").
+  // Thousands separators are stripped before matching, so numMatch[1] has no commas;
+  // the substitution must therefore run against the same comma-normalized string.
+  // Replacing into the original (which still contains the comma) would find no match
+  // and silently leave the degraded value identical to the original.
+  const normalizedValue = originalValue.replace(/,/g, '');
+  const numMatch = normalizedValue.match(/^([+-]?\d+\.?\d*(?:e[+-]?\d+)?)/i);
   let degradedValue = originalValue;
   if (numMatch && factor > 0) {
     const original = parseFloat(numMatch[1]);
@@ -269,7 +274,7 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
       maximumFractionDigits: Math.max(decimals, 2),
       minimumFractionDigits: 0,
     });
-    degradedValue = originalValue.replace(numMatch[1], degradedStr);
+    degradedValue = normalizedValue.replace(numMatch[1], degradedStr);
   }
 
   const hypothesisIds = project.ach.step7.hypotheses.map(h => h.id);

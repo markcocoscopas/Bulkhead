@@ -224,13 +224,16 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
   const selectedParam = selectedConstraint?.[degrade.scenario];
   const rawValue = selectedParam?.value || '';
 
-  // Preview degraded value
-  const numMatch = rawValue.replace(/,/g, '').match(/^([+-]?\d+\.?\d*(?:e[+-]?\d+)?)/i);
+  // Preview degraded value. Mirrors runDegradeParameterTest: commas are stripped
+  // before matching, so the substitution must run against the normalized string —
+  // replacing into rawValue (with its comma) would leave the preview unchanged.
+  const normalizedRaw = rawValue.replace(/,/g, '');
+  const numMatch = normalizedRaw.match(/^([+-]?\d+\.?\d*(?:e[+-]?\d+)?)/i);
   let previewDegraded = rawValue;
   if (numMatch && parseFloat(degrade.factor) > 0) {
     const orig = parseFloat(numMatch[1]);
     const deg = orig / parseFloat(degrade.factor);
-    previewDegraded = rawValue.replace(numMatch[1], deg.toLocaleString('en-US', { maximumFractionDigits: 4 }));
+    previewDegraded = normalizedRaw.replace(numMatch[1], deg.toLocaleString('en-US', { maximumFractionDigits: 4 }));
   }
 
   const canRun = degrade.constraintId && parseFloat(degrade.factor) > 0;

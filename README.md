@@ -98,7 +98,10 @@ Unit tests use Node's built-in test runner (`node:test` + `node:assert`) — no 
 npm test
 ```
 
-The current suite pins the Test H three-way status reporting (`not_degradable` / `degraded_held` / `degraded_shifted`), guarding two behaviours in particular: that an empty constraint value is reported as *not degradable* rather than silently "robust", and that a populated value (including one with thousands separators, e.g. `5,600 g`) is actually degraded rather than passed through unchanged.
+The current suite covers two layers:
+
+- **`sensitivity.test.js`** pins the Test H three-way status reporting (`not_degradable` / `degraded_held` / `degraded_shifted`), guarding two behaviours in particular: that an empty constraint value is reported as *not degradable* rather than silently "robust", and that a populated value (including one with thousands separators, e.g. `5,600 g`) is actually degraded rather than passed through unchanged.
+- **`export.test.js`** pins the export *formatting* that consumes those results: a thousands-separated value renders its degraded value as reduced (`5,600 g` → `560 g`) in the generated Markdown report, rather than echoing the original — the string a reviewer actually reads.
 
 ## Project structure
 
@@ -110,6 +113,7 @@ src/
   db.js                  Dexie schema + project persistence (IndexedDB)
   importEngine.js        CSV import (constraints, evidence, etc.)
   export.js              Markdown + PDF export
+  export.test.js         Tests for export formatting
   sensitivity.js         Sensitivity-analysis engine (Step 11)
   sensitivity.test.js    Tests for the sensitivity engine
   components/            Shared UI (StepNav, ImportPanel, ui primitives)

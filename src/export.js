@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { scoreVal } from './sensitivity';
+import { scoreVal } from './sensitivity.js';
 
 // Bug 1: Scoring legend, included before every matrix
 const SCORING_LEGEND = `Scoring Key:

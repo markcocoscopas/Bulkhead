@@ -15,7 +15,7 @@ import Step10 from './steps/Step10';
 import Step11 from './steps/Step11';
 import Step12 from './steps/Step12';
 import { Button } from './components/ui';
-import { exportJSON } from './export';
+import { exportJSON, exportAuditLogCSV } from './export';
 
 const STEP_MAP = {
   1: Step1, 2: Step2, 3: Step3, 4: Step4, 5: Step5, 6: Step6,
@@ -68,6 +68,7 @@ export default function ProjectWorkspace({ initialProject, onBack }) {
             {saving ? 'Saving…' : lastSaved ? `Saved ${new Date(lastSaved).toLocaleTimeString()}` : 'Auto-saves'}
           </span>
           <Button variant="ghost" size="sm" onClick={() => exportJSON(project)}>↓ Backup</Button>
+          <Button variant="ghost" size="sm" onClick={() => { try { exportAuditLogCSV(project); } catch (e) { alert(e.message); } }}>↓ Audit Log</Button>
         </div>
       </header>
 

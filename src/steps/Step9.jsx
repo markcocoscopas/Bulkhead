@@ -4,6 +4,7 @@ import { SCORE_COLORS, SCORES, SCORE_DESCRIPTIONS } from '../components/ui';
 import { scoreVal, computeTotals, rankHypotheses } from '../sensitivity';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep9Template, importStep9 } from '../importEngine';
+import { exportStep9CSV } from '../export';
 
 export default function Step9({ project, onUpdate }) {
   const s = project.ach.step9;
@@ -111,22 +112,32 @@ export default function Step9({ project, onUpdate }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <StepHeader number={9} title="Matrix Construction & Scoring" locked={locked} stage={2} />
-        {!locked && (
-          <ImportPanel
-            label="matrix scores"
-            onDownloadTemplate={() => downloadStep9Template(allEvidence, hypotheses)}
-            onParse={text => importStep9(text, allEvidence, hypotheses)}
-            onConfirm={confirmMatrixImport}
-            preview={d => (
-              <p className="text-xs text-gray-300">
-                <span className="text-violet-400 font-bold">{d.importedCount}</span> cells imported
-                across <span className="text-violet-400">{allEvidence.length}</span> evidence items
-                × <span className="text-violet-400">{hypotheses.length}</span> hypotheses
-                {d.skippedCount > 0 && <span className="text-amber-400 ml-1">({d.skippedCount} rows skipped — unknown IDs)</span>}
-              </p>
-            )}
-          />
-        )}
+        <div className="flex items-center gap-2">
+          {Object.keys(s.matrix || {}).length > 0 && (
+            <button
+              onClick={() => { try { exportStep9CSV(project); } catch (e) { alert(e.message); } }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700/30 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-700/60 hover:border-emerald-500 hover:text-emerald-100 transition-colors"
+            >
+              <span className="text-base leading-none">↓</span> Export CSV
+            </button>
+          )}
+          {!locked && (
+            <ImportPanel
+              label="matrix scores"
+              onDownloadTemplate={() => downloadStep9Template(allEvidence, hypotheses)}
+              onParse={text => importStep9(text, allEvidence, hypotheses)}
+              onConfirm={confirmMatrixImport}
+              preview={d => (
+                <p className="text-xs text-gray-300">
+                  <span className="text-violet-400 font-bold">{d.importedCount}</span> cells imported
+                  across <span className="text-violet-400">{allEvidence.length}</span> evidence items
+                  × <span className="text-violet-400">{hypotheses.length}</span> hypotheses
+                  {d.skippedCount > 0 && <span className="text-amber-400 ml-1">({d.skippedCount} rows skipped — unknown IDs)</span>}
+                </p>
+              )}
+            />
+          )}
+        </div>
       </div>
 
       {!step7Locked && <Alert type="warn">Lock Step 7 before scoring the matrix.</Alert>}

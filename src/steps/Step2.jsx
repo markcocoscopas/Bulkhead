@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, Button, Input, Textarea, Select, StepHeader, Alert, Badge } from '../components/ui';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep2Template, importStep2 } from '../importEngine';
+import { exportStep2CSV } from '../export';
 
 const CATEGORIES = [
   { value: 'material', label: 'Material' },
@@ -62,20 +63,30 @@ export default function Step2({ project, onUpdate }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <StepHeader number={2} title="Constraint Identification" locked={locked} stage={1} />
-        {!locked && (
-          <ImportPanel
-            label="constraints"
-            onDownloadTemplate={downloadStep2Template}
-            onParse={text => importStep2(text)}
-            onConfirm={imported => setConstraints(imported)}
-            preview={d => (
-              <ul className="text-xs text-gray-300 space-y-0.5">
-                {d.slice(0, 5).map((c, i) => <li key={i}>C{i+1}: {c.name} [{c.category}]</li>)}
-                {d.length > 5 && <li className="text-gray-500">…and {d.length - 5} more</li>}
-              </ul>
-            )}
-          />
-        )}
+        <div className="flex items-center gap-2">
+          {s.constraints.length > 0 && (
+            <button
+              onClick={() => { try { exportStep2CSV(project); } catch (e) { alert(e.message); } }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700/30 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-700/60 hover:border-emerald-500 hover:text-emerald-100 transition-colors"
+            >
+              <span className="text-base leading-none">↓</span> Export CSV
+            </button>
+          )}
+          {!locked && (
+            <ImportPanel
+              label="constraints"
+              onDownloadTemplate={downloadStep2Template}
+              onParse={text => importStep2(text)}
+              onConfirm={imported => setConstraints(imported)}
+              preview={d => (
+                <ul className="text-xs text-gray-300 space-y-0.5">
+                  {d.slice(0, 5).map((c, i) => <li key={i}>C{i+1}: {c.name} [{c.category}]</li>)}
+                  {d.length > 5 && <li className="text-gray-500">…and {d.length - 5} more</li>}
+                </ul>
+              )}
+            />
+          )}
+        </div>
       </div>
 
       {!step1Locked && <Alert type="warn">Complete and lock Step 1 before adding constraints.</Alert>}

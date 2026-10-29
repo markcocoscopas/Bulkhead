@@ -3,6 +3,7 @@ import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../compon
 import { computeStage1Hash, addAuditEntry } from '../db';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep6Template, importStep6 } from '../importEngine';
+import { exportStep6CSV } from '../export';
 
 const CATEGORIES = [
   { value: 'material', label: 'Material throughput' },
@@ -74,8 +75,17 @@ export default function Step6({ project, onUpdate }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <StepHeader number={6} title="Evidence Item Generation" locked={locked} stage={1} />
-        {!locked && (
-          <ImportPanel
+        <div className="flex items-center gap-2">
+          {(s.evidenceItems || []).length > 0 && (
+            <button
+              onClick={() => { try { exportStep6CSV(project); } catch (e) { alert(e.message); } }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700/30 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-700/60 hover:border-emerald-500 hover:text-emerald-100 transition-colors"
+            >
+              <span className="text-base leading-none">↓</span> Export CSV
+            </button>
+          )}
+          {!locked && (
+            <ImportPanel
             label="evidence items"
             onDownloadTemplate={downloadStep6Template}
             onParse={text => importStep6(text, 0)}
@@ -87,7 +97,8 @@ export default function Step6({ project, onUpdate }) {
               </ul>
             )}
           />
-        )}
+          )}
+        </div>
       </div>
 
       {!step3Locked && <Alert type="warn">Complete Steps 3–5 before generating evidence items.</Alert>}

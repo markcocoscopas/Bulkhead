@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../components/ui';
 import { runAllSensitivityTests, runDegradeParameterTest, computeTotals, rankHypotheses, compareRankings } from '../sensitivity';
+import { exportSensitivityJSON, exportSensitivityCSV } from '../export';
 
 const DEGRADE_DEFAULTS = { constraintId: '', scenario: 'central', factor: '10', deficitPersists: true, affectedItems: [], result: null };
 
@@ -76,10 +77,20 @@ export default function Step11({ project, onUpdate }) {
             Automated sensitivity tests check whether the ranking of hypotheses is robust to removing contested evidence, collapsing correlated clusters, and applying generous rescoring. Tests A–F run automatically.
           </Alert>
 
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <Button onClick={runTests} disabled={running}>
               {running ? 'Running…' : results ? '↺ Re-run All Tests' : '▶ Run All Sensitivity Tests'}
             </Button>
+            {results && (
+              <>
+                <Button onClick={() => { try { exportSensitivityJSON(project); } catch (e) { alert(e.message); } }} variant="secondary" size="sm">
+                  ↓ Export JSON
+                </Button>
+                <Button onClick={() => { try { exportSensitivityCSV(project); } catch (e) { alert(e.message); } }} variant="secondary" size="sm">
+                  ↓ Export CSV
+                </Button>
+              </>
+            )}
           </div>
 
           {results && (

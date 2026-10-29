@@ -20,9 +20,19 @@ export function computeTotals(matrix, evidenceIds, hypothesisIds) {
 }
 
 export function rankHypotheses(totals) {
-  return Object.entries(totals)
+  const sorted = Object.entries(totals)
     .sort((a, b) => a[1] - b[1])
     .map(([id, score]) => ({ id, score }));
+
+  // Dense ranking: tied scores share the same rank number.
+  // e.g. scores [0, 0, 2, 3] → ranks [1, 1, 2, 3]
+  for (let i = 0; i < sorted.length; i++) {
+    sorted[i].rank = (i === 0 || sorted[i].score !== sorted[i - 1].score)
+      ? (i === 0 ? 1 : sorted[i - 1].rank + 1)
+      : sorted[i - 1].rank;
+  }
+
+  return sorted;
 }
 
 function runMatrix(matrix, evidenceIds, hypothesisIds) {
@@ -30,9 +40,37 @@ function runMatrix(matrix, evidenceIds, hypothesisIds) {
   return rankHypotheses(totals);
 }
 
-function rankingPreserved(before, after) {
-  if (before.length !== after.length) return false;
-  return before.every((h, i) => h.id === after[i].id);
+// Three-way ranking comparison — tie-aware.
+// Returns 'preserved' | 'changed' | 'collapsed_to_tie'.
+// 'collapsed_to_tie': hypotheses that had distinct ranks now share one,
+// meaning the test created ambiguity the original ranking did not have.
+export function compareRankings(before, after) {
+  if (before.length !== after.length) return 'changed';
+
+  // Build ordered lists of sorted-ID groups by rank
+  const groupIds = (ranking) => {
+    const groups = {};
+    for (const h of ranking) (groups[h.rank] ??= []).push(h.id);
+    for (const r in groups) groups[r].sort();
+    return Object.values(groups);
+  };
+
+  if (JSON.stringify(groupIds(before)) === JSON.stringify(groupIds(after))) {
+    return 'preserved';
+  }
+
+  // Did any previously-distinct pair merge into one rank?
+  for (let i = 0; i < after.length; i++) {
+    for (let j = i + 1; j < after.length; j++) {
+      if (after[i].rank === after[j].rank) {
+        const bi = before.find(h => h.id === after[i].id);
+        const bj = before.find(h => h.id === after[j].id);
+        if (bi && bj && bi.rank !== bj.rank) return 'collapsed_to_tie';
+      }
+    }
+  }
+
+  return 'changed';
 }
 
 function cloneMatrix(matrix) {
@@ -67,12 +105,14 @@ export function runAllSensitivityTests(project) {
     const after = runMatrix(baseMatrix, filteredIds, hypothesisIds);
     const totalsB = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
     const totalsA = computeTotals(baseMatrix, filteredIds, hypothesisIds);
+    const outcomeA = compareRankings(baseRanking, after);
     results.testA = {
       label: 'Test A: Remove contested items',
       description: `Removed ${contestedIds.size} contested evidence item(s).`,
       before: baseRanking,
       after,
-      preserved: rankingPreserved(baseRanking, after),
+      rankOutcome: outcomeA,
+      preserved: outcomeA === 'preserved',
       scoresBefore: totalsB,
       scoresAfter: totalsA,
     };
@@ -102,12 +142,14 @@ export function runAllSensitivityTests(project) {
     const after = runMatrix(mB, filteredIds, hypothesisIds);
     const totalsB = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
     const totalsA = computeTotals(mB, filteredIds, hypothesisIds);
+    const outcomeB = compareRankings(baseRanking, after);
     results.testB = {
       label: 'Test B: Collapse correlated clusters',
       description: `Collapsed ${clusters.length} cluster(s); removed ${clusterItemIds.size} redundant item(s).`,
       before: baseRanking,
       after,
-      preserved: rankingPreserved(baseRanking, after),
+      rankOutcome: outcomeB,
+      preserved: outcomeB === 'preserved',
       scoresBefore: totalsB,
       scoresAfter: totalsA,
     };
@@ -126,12 +168,14 @@ export function runAllSensitivityTests(project) {
     const after = runMatrix(mC, allEvidenceIds, hypothesisIds);
     const totalsB = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
     const totalsA = computeTotals(mC, allEvidenceIds, hypothesisIds);
+    const outcomeC = compareRankings(baseRanking, after);
     results.testC = {
       label: 'Test C: Most generous to leading hypothesis',
       description: `Rescored all I→N for hypothesis "${topH.id}" (highest inconsistency).`,
       before: baseRanking,
       after,
-      preserved: rankingPreserved(baseRanking, after),
+      rankOutcome: outcomeC,
+      preserved: outcomeC === 'preserved',
       scoresBefore: totalsB,
       scoresAfter: totalsA,
     };
@@ -150,7 +194,8 @@ export function runAllSensitivityTests(project) {
       }
       const after = runMatrix(mD, allEvidenceIds, hypothesisIds);
       const totalsA = computeTotals(mD, allEvidenceIds, hypothesisIds);
-      perHyp[hId] = { after, preserved: rankingPreserved(baseRanking, after), scoresAfter: totalsA };
+      const outcomeD = compareRankings(baseRanking, after);
+      perHyp[hId] = { after, rankOutcome: outcomeD, preserved: outcomeD === 'preserved', scoresAfter: totalsA };
     }
     const totalsB = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
     results.testD = {
@@ -186,12 +231,14 @@ export function runAllSensitivityTests(project) {
     const after = runMatrix(mE, filteredIds, hypothesisIds);
     const totalsB = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
     const totalsA = computeTotals(mE, filteredIds, hypothesisIds);
+    const outcomeE = compareRankings(baseRanking, after);
     results.testE = {
       label: 'Test E: Combined stress test (A + B)',
       description: 'Remove contested items AND collapse correlated clusters simultaneously.',
       before: baseRanking,
       after,
-      preserved: rankingPreserved(baseRanking, after),
+      rankOutcome: outcomeE,
+      preserved: outcomeE === 'preserved',
       scoresBefore: totalsB,
       scoresAfter: totalsA,
     };
@@ -229,14 +276,16 @@ export function runAllSensitivityTests(project) {
     const totalsA = computeTotals(mF, filteredIds, hypothesisIds);
     const ranked = rankHypotheses(totalsA);
     const least = ranked[0];
-    const second = ranked[1];
+    const second = ranked.find(h => h.rank === 2);
     const margin = second ? second.score - least.score : null;
+    const outcomeF = compareRankings(baseRanking, after);
     results.testF = {
       label: 'Test F: Extreme stress test (A + B + C)',
       description: 'Maximum adjustment: remove contested, collapse clusters, rescore I→N for most-inconsistent hypothesis.',
       before: baseRanking,
       after,
-      preserved: rankingPreserved(baseRanking, after),
+      rankOutcome: outcomeF,
+      preserved: outcomeF === 'preserved',
       scoresBefore: totalsB,
       scoresAfter: totalsA,
       margin,
@@ -287,11 +336,12 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
   const baseRanking = rankHypotheses(computeTotals(baseMatrix, allEvidenceIds, hypothesisIds));
 
   let newRanking = baseRanking;
-  // NOTE: `preserved` is only meaningful when `status !== 'not_degradable'`.
-  // For a not-degradable parameter (no numeric value) it retains this default
-  // `true` but carries no analytical meaning — consumers must branch on `status`
-  // first. See the `status` field below.
+  // NOTE: `preserved` and `rankOutcome` are only meaningful when
+  // `status !== 'not_degradable'`. For a not-degradable parameter (no numeric
+  // value) they retain these defaults but carry no analytical meaning —
+  // consumers must branch on `status` first. See the `status` field below.
   let preserved = true;
+  let rankOutcome = 'preserved';
   let scoresAfter = computeTotals(baseMatrix, allEvidenceIds, hypothesisIds);
 
   // If deficit disappears, rescore affected items to N in a temp matrix
@@ -307,7 +357,8 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
     }
     scoresAfter = computeTotals(mH, allEvidenceIds, hypothesisIds);
     newRanking = rankHypotheses(scoresAfter);
-    preserved = rankingPreserved(baseRanking, newRanking);
+    rankOutcome = compareRankings(baseRanking, newRanking);
+    preserved = rankOutcome === 'preserved';
   }
 
   const constraintIdx = (project.cbef.step2.constraints || []).findIndex(c => c.id === constraintId);
@@ -333,6 +384,7 @@ export function runDegradeParameterTest(project, constraintId, scenario, factor,
     before: baseRanking,
     newRanking: deficitPersists ? null : newRanking,
     preserved,
+    rankOutcome,
     status,
     scoresBefore: computeTotals(baseMatrix, allEvidenceIds, hypothesisIds),
     scoresAfter,

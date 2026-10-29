@@ -1,8 +1,23 @@
 import { useState } from 'react';
 import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../components/ui';
-import { runAllSensitivityTests, runDegradeParameterTest, computeTotals, rankHypotheses } from '../sensitivity';
+import { runAllSensitivityTests, runDegradeParameterTest, computeTotals, rankHypotheses, compareRankings } from '../sensitivity';
 
 const DEGRADE_DEFAULTS = { constraintId: '', scenario: 'central', factor: '10', deficitPersists: true, affectedItems: [], result: null };
+
+// Resolve three-way outcome from new `rankOutcome` field or legacy `preserved` boolean.
+// Returns { outcome, label, badgeClass, textClass }
+function resolveOutcome(result) {
+  const outcome = result.rankOutcome || (result.preserved ? 'preserved' : 'changed');
+  switch (outcome) {
+    case 'preserved':
+      return { outcome, label: 'Robust', badgeClass: 'bg-emerald-900/60 text-emerald-300', textClass: 'text-emerald-400', borderClass: 'border-emerald-600' };
+    case 'collapsed_to_tie':
+      return { outcome, label: 'Collapsed to tie', badgeClass: 'bg-amber-900/60 text-amber-300', textClass: 'text-amber-400', borderClass: 'border-amber-600' };
+    case 'changed':
+    default:
+      return { outcome, label: 'Not robust', badgeClass: 'bg-red-900/60 text-red-300', textClass: 'text-red-400', borderClass: 'border-red-600' };
+  }
+}
 
 // A run is "degradable" iff a numeric value was present. Not-degradable runs carry
 // no robust/not-robust verdict — the absence of a value is the finding, not an
@@ -43,8 +58,8 @@ export default function Step11({ project, onUpdate }) {
     const hIds = hypotheses.map(h => h.id);
     const before = rankHypotheses(computeTotals(matrix, allEvidence.map(e => e.id), hIds));
     const after = rankHypotheses(computeTotals(matrix, filteredIds, hIds));
-    const preserved = JSON.stringify(before.map(h => h.id)) === JSON.stringify(after.map(h => h.id));
-    setCustomTest({ ...customTest, run: true, result: { before, after, preserved } });
+    const rankOutcome = compareRankings(before, after);
+    setCustomTest({ ...customTest, run: true, result: { before, after, rankOutcome, preserved: rankOutcome === 'preserved' } });
   };
 
   const results = s.results;
@@ -84,12 +99,13 @@ export default function Step11({ project, onUpdate }) {
                   <div className="space-y-2">
                     {Object.entries(results.testD.perHypothesis).map(([hId, r]) => {
                       const h = hypotheses.find(hy => hy.id === hId);
+                      const { label: oLabel, textClass } = resolveOutcome(r);
                       return (
                         <div key={hId} className="flex items-center gap-3 text-sm">
                           <Badge color="purple">{hId}</Badge>
                           <span className="text-gray-300 truncate">{h?.label}</span>
-                          <span className={`ml-auto font-medium ${r.preserved ? 'text-emerald-400' : 'text-red-400'}`}>
-                            {r.preserved ? 'Ranking preserved' : 'Ranking changed'}
+                          <span className={`ml-auto font-medium ${textClass}`}>
+                            {oLabel === 'Robust' ? 'Ranking preserved' : oLabel === 'Collapsed to tie' ? 'Collapsed to tie' : 'Ranking changed'}
                           </span>
                         </div>
                       );
@@ -125,11 +141,15 @@ export default function Step11({ project, onUpdate }) {
               <Button onClick={runCustomTest} disabled={customTest.items.length === 0} variant="secondary" size="sm">
                 Run Custom Test
               </Button>
-              {customTest.run && customTest.result && (
-                <span className={`text-sm font-medium ${customTest.result.preserved ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {customTest.result.preserved ? '✓ Ranking preserved' : '⚠ Ranking changed'}
-                </span>
-              )}
+              {customTest.run && customTest.result && (() => {
+                const { label: oLabel, textClass } = resolveOutcome(customTest.result);
+                const icon = oLabel === 'Robust' ? '✓' : '⚠';
+                return (
+                  <span className={`text-sm font-medium ${textClass}`}>
+                    {icon} {oLabel === 'Robust' ? 'Ranking preserved' : oLabel === 'Collapsed to tie' ? 'Collapsed to tie' : 'Ranking changed'}
+                  </span>
+                );
+              })()}
             </div>
             {customTest.run && customTest.result && (
               <RankingTable before={customTest.result.before} after={customTest.result.after} hypotheses={hypotheses} />
@@ -174,15 +194,16 @@ export default function Step11({ project, onUpdate }) {
 
 function TestResult({ test, hypotheses, testKey }) {
   const [open, setOpen] = useState(false);
+  const { label: outcomeLabel, badgeClass, borderClass } = resolveOutcome(test);
 
   return (
-    <Card className={`border-l-4 ${test.preserved ? 'border-emerald-600' : 'border-red-600'}`}>
+    <Card className={`border-l-4 ${borderClass}`}>
       <div className="flex items-start justify-between cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-1">
             <h3 className="font-semibold text-gray-200">{test.label}</h3>
-            <span className={`px-2 py-0.5 rounded text-xs font-bold ${test.preserved ? 'bg-emerald-900/60 text-emerald-300' : 'bg-red-900/60 text-red-300'}`}>
-              {test.preserved ? 'Robust' : 'Not robust'}
+            <span className={`px-2 py-0.5 rounded text-xs font-bold ${badgeClass}`}>
+              {outcomeLabel}
             </span>
             {testKey === 'testF' && test.margin !== null && (
               <span className="text-xs text-gray-400">Floor margin: {test.margin}</span>
@@ -372,16 +393,19 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
                 <h4 className="text-sm font-semibold text-gray-300">
                   Previous Test H Runs <span className="text-gray-500 font-normal">({degraded.length} parameter{degraded.length === 1 ? '' : 's'} tested)</span>
                 </h4>
-                {degraded.map(({ run, idx }) => (
-                  <div key={idx} className={`border-l-4 ${run.preserved ? 'border-emerald-600' : 'border-red-600'} pl-3 py-2`}>
+                {degraded.map(({ run, idx }) => {
+                  const { label: oLabel, textClass, borderClass } = resolveOutcome(run);
+                  const icon = oLabel === 'Robust' ? '✓' : '⚠';
+                  return (
+                  <div key={idx} className={`border-l-4 ${borderClass} pl-3 py-2`}>
                     <div className="flex justify-between items-start">
                       <div className="space-y-1 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-amber-300">{run.constraintLabel}</span>
                           <Badge color="amber">{run.scenario}</Badge>
                           <span className="text-gray-400">÷{run.factor}x</span>
-                          <span className={`font-bold ${run.preserved ? 'text-emerald-400' : 'text-red-400'}`}>
-                            {run.preserved ? '✓ Robust' : '⚠ Ranking changed'}
+                          <span className={`font-bold ${textClass}`}>
+                            {icon} {oLabel}
                           </span>
                         </div>
                         <div className="text-gray-400 font-mono text-xs">
@@ -397,14 +421,15 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
                         </div>
                         {run.newRanking && (
                           <div className="text-xs text-gray-400">
-                            New ranking: {run.newRanking.map((h, i) => `#${i + 1} ${h.id}(${h.score})`).join(' > ')}
+                            New ranking: {run.newRanking.map((h, i) => `#${h.rank ?? i + 1} ${h.id}(${h.score})`).join(' > ')}
                           </div>
                         )}
                       </div>
                       <button onClick={() => onDeleteRun(idx)} className="text-gray-600 hover:text-red-400 text-xs ml-3 shrink-0">✕</button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -440,26 +465,41 @@ function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRu
 }
 
 function RankingTable({ before, after, hypotheses, scoresBefore, scoresAfter }) {
+  // Detect ties in after ranking
+  const afterTiedRanks = new Set();
+  if (after) {
+    const rankCounts = {};
+    for (const h of after) {
+      rankCounts[h.rank] = (rankCounts[h.rank] || 0) + 1;
+    }
+    for (const [rank, count] of Object.entries(rankCounts)) {
+      if (count > 1) afterTiedRanks.add(Number(rank));
+    }
+  }
+
   return (
     <div className="overflow-x-auto mt-2">
       <table className="text-sm w-full">
         <thead>
           <tr className="text-xs text-gray-400 text-left">
             <th className="pb-1 pr-4">Hypothesis</th>
-            <th className="pb-1 pr-4 text-center">Before</th>
-            <th className="pb-1 pr-4 text-center">After</th>
-            <th className="pb-1 text-center">Rank change</th>
+            <th className="pb-1 pr-4 text-center">Score before</th>
+            <th className="pb-1 pr-4 text-center">Score after</th>
+            <th className="pb-1 pr-4 text-center">Rank before</th>
+            <th className="pb-1 pr-4 text-center">Rank after</th>
+            <th className="pb-1 text-center">Change</th>
           </tr>
         </thead>
         <tbody>
           {hypotheses.map(h => {
             const b = before.find(r => r.id === h.id);
             const a = after?.find(r => r.id === h.id);
-            const bRank = before.findIndex(r => r.id === h.id) + 1;
-            const aRank = after?.findIndex(r => r.id === h.id) + 1 || '—';
-            const rankDiff = typeof aRank === 'number' ? aRank - bRank : null;
+            const bRank = b?.rank ?? '—';
+            const aRank = a?.rank ?? '—';
+            const isTied = typeof aRank === 'number' && afterTiedRanks.has(aRank);
+            const rankDiff = (typeof bRank === 'number' && typeof aRank === 'number') ? aRank - bRank : null;
             return (
-              <tr key={h.id} className="border-t border-gray-700/50">
+              <tr key={h.id} className={`border-t border-gray-700/50 ${isTied ? 'bg-amber-900/10' : ''}`}>
                 <td className="py-1.5 pr-4">
                   <div className="flex items-center gap-2">
                     <Badge color="purple">{h.id}</Badge>
@@ -472,11 +512,19 @@ function RankingTable({ before, after, hypotheses, scoresBefore, scoresAfter }) 
                 <td className="py-1.5 pr-4 text-center font-mono text-gray-300">
                   {scoresAfter?.[h.id] ?? a?.score ?? '—'}
                 </td>
+                <td className="py-1.5 pr-4 text-center font-mono text-gray-400">
+                  #{bRank}
+                </td>
+                <td className={`py-1.5 pr-4 text-center font-mono ${isTied ? 'text-amber-300 font-bold' : 'text-gray-400'}`}>
+                  #{aRank}{isTied ? ' (tied)' : ''}
+                </td>
                 <td className="py-1.5 text-center">
                   {rankDiff !== null && rankDiff !== 0 ? (
                     <span className={rankDiff > 0 ? 'text-red-400' : 'text-emerald-400'}>
                       {rankDiff > 0 ? `▼ ${rankDiff}` : `▲ ${Math.abs(rankDiff)}`}
                     </span>
+                  ) : isTied ? (
+                    <span className="text-amber-400">⚠ tie</span>
                   ) : <span className="text-gray-500">—</span>}
                 </td>
               </tr>

@@ -1,0 +1,16 @@
+{
+  "name": "maths-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "8-question maths quiz with email registration and milestone result emails",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  }
+}

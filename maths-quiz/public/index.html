@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Maths Quiz</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="card">
+    <!-- Step 1: register -->
+    <section id="register-view">
+      <h1>Maths Quiz</h1>
+      <p class="lead">Eight questions. Register with your email and we'll send you your results when you get <strong>4 correct</strong> and again at <strong>all 8 correct</strong>.</p>
+      <form id="register-form" novalidate>
+        <label>Name
+          <input name="name" autocomplete="given-name" required maxlength="60" />
+        </label>
+        <label>Email
+          <input name="email" type="email" autocomplete="email" required />
+        </label>
+        <label class="check">
+          <input name="consent" type="checkbox" required />
+          <span>Email me my quiz results</span>
+        </label>
+        <p class="error" id="register-error" role="alert"></p>
+        <button type="submit">Register &amp; start quiz</button>
+      </form>
+    </section>
+
+    <!-- Step 2: quiz -->
+    <section id="quiz-view" hidden>
+      <div class="progress-head">
+        <span id="q-counter">Question 1 of 8</span>
+        <span id="score">0 correct</span>
+      </div>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div class="milestones" id="milestones"></div>
+
+      <form id="answer-form" autocomplete="off">
+        <p class="question" id="question-text"></p>
+        <input id="answer-input" inputmode="decimal" aria-label="Your answer" required />
+        <button type="submit" id="answer-btn">Submit</button>
+      </form>
+      <p class="feedback" id="feedback" aria-live="polite"></p>
+      <button id="next-btn" hidden>Next question →</button>
+    </section>
+
+    <!-- Step 3: results -->
+    <section id="results-view" hidden>
+      <h1 id="results-title">Quiz complete</h1>
+      <p class="lead" id="results-summary"></p>
+      <ol id="results-list" class="results"></ol>
+      <button id="restart-btn">Try again</button>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

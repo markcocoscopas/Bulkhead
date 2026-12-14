@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../components/ui';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep8Template, importStep8 } from '../importEngine';
+import { exportStep8CSV } from '../export';
 
 const CATEGORIES = [
   { value: 'empirical', label: 'Empirical measurement' },
@@ -68,7 +69,15 @@ export default function Step8({ project, onUpdate }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <StepHeader number={8} title="Additional Evidence Items" locked={false} stage={2} />
-        {(
+        <div className="flex items-center gap-2">
+          {(s.additionalEvidence || []).length > 0 && (
+            <button
+              onClick={() => { try { exportStep8CSV(project); } catch (e) { alert(e.message); } }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700/30 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-700/60 hover:border-emerald-500 hover:text-emerald-100 transition-colors"
+            >
+              <span className="text-base leading-none">↓</span> Export CSV
+            </button>
+          )}
           <ImportPanel
             label="additional evidence"
             onDownloadTemplate={downloadStep8Template}
@@ -85,7 +94,7 @@ export default function Step8({ project, onUpdate }) {
               </ul>
             )}
           />
-        )}
+        </div>
       </div>
 
       {!step7Locked && <Alert type="warn">Lock Step 7 before adding additional evidence.</Alert>}

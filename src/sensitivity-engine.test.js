@@ -81,7 +81,14 @@ test('Test D reports a result for every hypothesis', () => {
   const r = runAllSensitivityTests(makeProject()).testD;
   assert.deepEqual(Object.keys(r.perHypothesis), H);
   assert.deepEqual(r.perHypothesis.H2.scoresAfter, { H1: 2, H2: 2, H3: 5 });
-  assert.equal(r.anyChangedRanking, false);
+});
+
+test('Test D reports a rank collapse into a tie as a change, not as preserved', () => {
+  const r = runAllSensitivityTests(makeProject()).testD;
+  // Being generous to H2 ties it with H1: distinct ranks merge, so the ranking is no longer preserved.
+  assert.equal(r.perHypothesis.H2.rankOutcome, 'collapsed_to_tie');
+  assert.equal(r.perHypothesis.H2.preserved, false);
+  assert.equal(r.anyChangedRanking, true);
 });
 
 test('Test E equals tests A and B applied together', () => {

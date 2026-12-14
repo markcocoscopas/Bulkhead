@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, Button, Input, Select, StepHeader, Alert, Textarea, Badge } from '../components/ui';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep5Template, importStep5 } from '../importEngine';
+import { exportStep5CSV } from '../export';
 
 const SCENARIOS = [
   { value: 'conservative', label: 'Conservative' },
@@ -59,7 +60,16 @@ export default function Step5({ project, onUpdate }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <StepHeader number={5} title="Bottleneck Identification" locked={frozen} stage={1} />
-        {!frozen && <ImportPanel
+        <div className="flex items-center gap-2">
+          {(s.bottlenecks || []).length > 0 && (
+            <button
+              onClick={() => { try { exportStep5CSV(project); } catch (e) { alert(e.message); } }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700/30 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-700/60 hover:border-emerald-500 hover:text-emerald-100 transition-colors"
+            >
+              <span className="text-base leading-none">↓</span> Export CSV
+            </button>
+          )}
+          {!frozen && <ImportPanel
           label="bottlenecks"
           onDownloadTemplate={() => {
             if (!constraints.length) throw new Error('Add constraints in Step 2 before downloading the bottleneck template.');
@@ -81,6 +91,7 @@ export default function Step5({ project, onUpdate }) {
             </ul>
           )}
         />}
+        </div>
       </div>
 
       {frozen && <Alert type="success">Step 5 is sealed with the rest of Stage 1 at THE WALL and can no longer be edited.</Alert>}

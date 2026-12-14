@@ -76,7 +76,7 @@ export function csvToObjects(rows, expectedCols = []) {
 }
 
 // ---------- Template download helper ----------
-function downloadText(text, filename, mime = 'text/csv') {
+export function downloadText(text, filename, mime = 'text/csv') {
   const blob = new Blob([text], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -86,7 +86,7 @@ function downloadText(text, filename, mime = 'text/csv') {
   URL.revokeObjectURL(url);
 }
 
-function csvRow(cells) {
+export function csvRow(cells) {
   return cells.map(c => {
     const s = String(c ?? '');
     return s.includes(',') || s.includes('"') || s.includes('\n')

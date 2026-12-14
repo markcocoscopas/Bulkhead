@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { verifyStage1, describeIntegrity } from './integrity.js';
+import { csvRow, downloadText } from './importEngine.js';
 
 // Bug 1: Scoring legend, included before every matrix
 const SCORING_LEGEND = `Scoring Key:
@@ -566,6 +567,341 @@ export async function downloadMarkdown(project) {
 export async function downloadPDF(project) {
   const doc = generatePDF(project, await verifyStage1(project));
   doc.save(`${project.title.replace(/\s+/g, '_')}_DBCHE.pdf`);
+}
+
+// ---------- Step 11: Sensitivity results export ----------
+
+function rankingToRows(ranking) {
+  return ranking.map(h => ({ id: h.id, score: h.score, rank: h.rank }));
+}
+
+function detectTies(ranking) {
+  const counts = {};
+  for (const h of ranking) counts[h.rank] = (counts[h.rank] || 0) + 1;
+  const tiedRanks = Object.entries(counts).filter(([, c]) => c > 1).map(([r]) => Number(r));
+  return {
+    hasTies: tiedRanks.length > 0,
+    tiedRanks,
+    tiedHypotheses: ranking.filter(h => tiedRanks.includes(h.rank)).map(h => h.id),
+  };
+}
+
+export function exportSensitivityJSON(project) {
+  const s = project.ach.step11;
+  const results = s.results;
+  if (!results) throw new Error('No sensitivity results to export. Run the analysis first.');
+
+  const hypotheses = (project.ach.step7.hypotheses || []).map(h => ({ id: h.id, label: h.label }));
+
+  // Baseline ranking from results (testA.before is the canonical baseline)
+  const baseline = results.testA?.before || [];
+  const baselineTies = detectTies(baseline);
+
+  const output = {
+    exportedAt: new Date().toISOString(),
+    projectTitle: project.title,
+    author: project.author || '',
+    scoringWeights: { CC: 0, C: 0, N: 0, I: 1, II: 2 },
+    tieBreakingRule: 'None. Hypotheses with identical inconsistency totals are reported as tied. No secondary ranking criterion is applied.',
+    hypotheses,
+    baseline: {
+      ranking: rankingToRows(baseline),
+      scores: results.testA?.scoresBefore || {},
+      ties: baselineTies,
+    },
+    tests: {},
+    testHRuns: [],
+  };
+
+  // Standard tests: A, B, C, E, F
+  for (const key of ['testA', 'testB', 'testC', 'testE', 'testF']) {
+    const t = results[key];
+    if (!t) continue;
+    const afterTies = detectTies(t.after || []);
+    const entry = {
+      label: t.label,
+      description: t.description,
+      rankOutcome: t.rankOutcome || (t.preserved ? 'preserved' : 'changed'),
+      beforeRanking: rankingToRows(t.before || []),
+      afterRanking: rankingToRows(t.after || []),
+      scoresBefore: t.scoresBefore || {},
+      scoresAfter: t.scoresAfter || {},
+      tiesAfter: afterTies,
+    };
+    if (key === 'testF') {
+      entry.margin = t.margin;
+      entry.floorScore = t.floorScore;
+    }
+    output.tests[key] = entry;
+  }
+
+  // Test D: per-hypothesis
+  if (results.testD) {
+    const d = results.testD;
+    output.tests.testD = {
+      label: d.label,
+      description: d.description,
+      anyChangedRanking: d.anyChangedRanking,
+      baselineRanking: rankingToRows(d.before || []),
+      scoresBefore: d.scoresBefore || {},
+      perHypothesis: {},
+    };
+    for (const [hId, r] of Object.entries(d.perHypothesis || {})) {
+      const outcome = r.rankOutcome || (r.preserved ? 'preserved' : 'changed');
+      const afterTies = detectTies(r.after || []);
+      output.tests.testD.perHypothesis[hId] = {
+        rankOutcome: outcome,
+        afterRanking: rankingToRows(r.after || []),
+        scoresAfter: r.scoresAfter || {},
+        tiesAfter: afterTies,
+      };
+    }
+  }
+
+  // Test H runs
+  for (const run of s.testHRuns || []) {
+    const entry = {
+      constraintLabel: run.constraintLabel,
+      constraintId: run.constraintId,
+      scenario: run.scenario,
+      factor: run.factor,
+      originalValue: run.originalValue,
+      degradedValue: run.degradedValue,
+      status: run.status || (run.preserved ? 'degraded_held' : 'degraded_shifted'),
+      rankOutcome: run.rankOutcome || (run.preserved ? 'preserved' : 'changed'),
+      deficitPersists: run.deficitPersists,
+      affectedItems: run.affectedItems || [],
+      scoresBefore: run.scoresBefore || {},
+      scoresAfter: run.scoresAfter || {},
+    };
+    if (run.before) entry.beforeRanking = rankingToRows(run.before);
+    if (run.newRanking) {
+      entry.afterRanking = run.newRanking.map(h => ({
+        id: h.id, score: h.score, rank: h.rank ?? undefined,
+      }));
+      entry.tiesAfter = detectTies(run.newRanking.map((h, i) => ({ ...h, rank: h.rank ?? i + 1 })));
+    }
+    output.testHRuns.push(entry);
+  }
+
+  downloadText(JSON.stringify(output, null, 2),
+    `${project.title.replace(/\s+/g, '_')}_sensitivity.json`, 'application/json');
+  return output;
+}
+
+export function exportSensitivityCSV(project) {
+  const s = project.ach.step11;
+  const results = s.results;
+  if (!results) throw new Error('No sensitivity results to export. Run the analysis first.');
+
+  const hypotheses = project.ach.step7.hypotheses || [];
+  const hIds = hypotheses.map(h => h.id);
+  const baseline = results.testA?.before || [];
+
+  const lines = [];
+
+  // Section 1: Baseline ranking
+  lines.push(csvRow(['# Baseline Ranking']));
+  lines.push(csvRow(['hypothesis_id', 'hypothesis_label', 'inconsistency_score', 'rank', 'tied']));
+  for (const h of baseline) {
+    const hyp = hypotheses.find(x => x.id === h.id);
+    const isTied = baseline.filter(x => x.rank === h.rank).length > 1;
+    lines.push(csvRow([h.id, hyp?.label || '', h.score, h.rank, isTied ? 'yes' : 'no']));
+  }
+  lines.push('');
+
+  // Section 2: Standard tests summary
+  lines.push(csvRow(['# Standard Tests (A-F)']));
+  lines.push(csvRow(['test', 'label', 'rank_outcome', ...hIds.flatMap(id => [`${id}_score_before`, `${id}_score_after`, `${id}_rank_before`, `${id}_rank_after`]), 'margin', 'floor_score']));
+  for (const key of ['testA', 'testB', 'testC', 'testE', 'testF']) {
+    const t = results[key];
+    if (!t) continue;
+    const outcome = t.rankOutcome || (t.preserved ? 'preserved' : 'changed');
+    const cells = [key, t.label, outcome];
+    for (const hId of hIds) {
+      const bh = (t.before || []).find(h => h.id === hId);
+      const ah = (t.after || []).find(h => h.id === hId);
+      cells.push(
+        t.scoresBefore?.[hId] ?? bh?.score ?? '',
+        t.scoresAfter?.[hId] ?? ah?.score ?? '',
+        bh?.rank ?? '',
+        ah?.rank ?? '',
+      );
+    }
+    cells.push(key === 'testF' ? (t.margin ?? '') : '');
+    cells.push(key === 'testF' ? (t.floorScore ?? '') : '');
+    lines.push(csvRow(cells));
+  }
+  lines.push('');
+
+  // Section 3: Test D per-hypothesis
+  if (results.testD) {
+    lines.push(csvRow(['# Test D: Per-Hypothesis Rescoring']));
+    lines.push(csvRow(['hypothesis_removed', 'rank_outcome', ...hIds.flatMap(id => [`${id}_score_after`, `${id}_rank_after`])]));
+    for (const [hId, r] of Object.entries(results.testD.perHypothesis || {})) {
+      const outcome = r.rankOutcome || (r.preserved ? 'preserved' : 'changed');
+      const cells = [hId, outcome];
+      for (const id of hIds) {
+        const ah = (r.after || []).find(h => h.id === id);
+        cells.push(r.scoresAfter?.[id] ?? ah?.score ?? '', ah?.rank ?? '');
+      }
+      lines.push(csvRow(cells));
+    }
+    lines.push('');
+  }
+
+  // Section 4: Test H runs
+  const testHRuns = s.testHRuns || [];
+  if (testHRuns.length) {
+    lines.push(csvRow(['# Test H: Degrade Key Parameter']));
+    lines.push(csvRow([
+      'constraint', 'constraint_id', 'scenario', 'factor',
+      'original_value', 'degraded_value', 'status', 'rank_outcome',
+      'deficit_persists', 'affected_items',
+      ...hIds.flatMap(id => [`${id}_score_before`, `${id}_score_after`, `${id}_rank_before`, `${id}_rank_after`]),
+    ]));
+    for (const run of testHRuns) {
+      const outcome = run.rankOutcome || (run.preserved ? 'preserved' : 'changed');
+      const status = run.status || (run.preserved ? 'degraded_held' : 'degraded_shifted');
+      const cells = [
+        run.constraintLabel, run.constraintId, run.scenario, run.factor,
+        run.originalValue, run.degradedValue, status, outcome,
+        run.deficitPersists ? 'yes' : 'no',
+        (run.affectedItems || []).join('; '),
+      ];
+      for (const id of hIds) {
+        const bh = (run.before || []).find(h => h.id === id);
+        const ah = (run.newRanking || []).find(h => h.id === id);
+        cells.push(
+          run.scoresBefore?.[id] ?? bh?.score ?? '',
+          run.scoresAfter?.[id] ?? ah?.score ?? '',
+          bh?.rank ?? '',
+          ah?.rank ?? ah ? '' : '',
+        );
+      }
+      lines.push(csvRow(cells));
+    }
+    lines.push('');
+  }
+
+  // Section 5: Tie-breaking policy
+  lines.push(csvRow(['# Tie-Breaking Policy']));
+  lines.push(csvRow(['No secondary ranking criterion is applied. Hypotheses with identical inconsistency totals are reported as tied.']));
+
+  const csv = lines.join('\n');
+  downloadText(csv, `${project.title.replace(/\s+/g, '_')}_sensitivity.csv`);
+  return csv;
+}
+
+// ---------- Audit log CSV export ----------
+
+export function exportAuditLogCSV(project) {
+  const log = project.auditLog || [];
+  if (log.length === 0) throw new Error('No audit log entries to export.');
+  const lines = [
+    csvRow(['timestamp_iso', 'timestamp_unix', 'action', 'detail']),
+    ...log.map(entry => csvRow([
+      new Date(entry.ts).toISOString(),
+      entry.ts,
+      entry.action,
+      entry.detail,
+    ])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_audit_log.csv`);
+}
+
+// ---------- Populated step CSV exports ----------
+
+export function exportStep2CSV(project) {
+  const constraints = project.cbef.step2.constraints || [];
+  if (constraints.length === 0) throw new Error('No constraints to export.');
+  const lines = [
+    csvRow(['name', 'category', 'unit', 'description',
+      'conservative_value', 'conservative_source',
+      'central_value', 'central_source',
+      'aggressive_value', 'aggressive_source']),
+    ...constraints.map(c => csvRow([
+      c.name, c.category, c.unit, c.description || '',
+      c.conservative?.value || '', c.conservative?.source || '',
+      c.central?.value || '', c.central?.source || '',
+      c.aggressive?.value || '', c.aggressive?.source || '',
+    ])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step2_constraints.csv`);
+}
+
+export function exportStep5CSV(project) {
+  const bottlenecks = project.cbef.step5.bottlenecks || [];
+  const constraints = project.cbef.step2.constraints || [];
+  if (bottlenecks.length === 0) throw new Error('No bottlenecks to export.');
+  const cMap = {};
+  for (const c of constraints) cMap[c.id] = c.name;
+  const lines = [
+    csvRow(['constraint_name', 'deficit_magnitude', 'scenario', 'convergent', 'notes']),
+    ...bottlenecks.map(b => csvRow([
+      cMap[b.constraintId] || b.constraintId,
+      b.deficitMagnitude, b.scenario,
+      b.convergent ? 'yes' : 'no', b.notes || '',
+    ])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step5_bottlenecks.csv`);
+}
+
+export function exportStep6CSV(project) {
+  const items = project.cbef.step6.evidenceItems || [];
+  if (items.length === 0) throw new Error('No CBEF evidence items to export.');
+  const lines = [
+    csvRow(['id', 'description', 'source', 'category', 'confidence']),
+    ...items.map(e => csvRow([e.id, e.description, e.source || '', e.category, e.confidence])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step6_evidence.csv`);
+}
+
+export function exportStep7CSV(project) {
+  const hyps = project.ach.step7.hypotheses || [];
+  if (hyps.length === 0) throw new Error('No hypotheses to export.');
+  const lines = [
+    csvRow(['id', 'label', 'description', 'assumptions']),
+    ...hyps.map(h => csvRow([h.id, h.label, h.description, h.assumptions || ''])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step7_hypotheses.csv`);
+}
+
+export function exportStep8CSV(project) {
+  const items = project.ach.step8.additionalEvidence || [];
+  if (items.length === 0) throw new Error('No additional evidence to export.');
+  const lines = [
+    csvRow(['id', 'description', 'source', 'category', 'contested', 'correlation_cluster_id']),
+    ...items.map(e => csvRow([
+      e.id, e.description, e.source || '', e.category,
+      e.contested ? 'yes' : 'no', e.correlationClusterId || '',
+    ])),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step8_additional_evidence.csv`);
+}
+
+export function exportStep9CSV(project) {
+  const allEvidence = [
+    ...(project.cbef.step6.evidenceItems || []),
+    ...(project.ach.step8.additionalEvidence || []),
+  ];
+  const hypotheses = project.ach.step7.hypotheses || [];
+  const matrix = project.ach.step9.matrix || {};
+  if (allEvidence.length === 0 || hypotheses.length === 0) throw new Error('Matrix is empty — complete Steps 6–8 first.');
+
+  const hCols = hypotheses.flatMap(h => [h.id, `${h.id}_rationale`]);
+  const lines = [
+    csvRow(['evidence_id', 'evidence_description', ...hCols]),
+    ...allEvidence.map(e => {
+      const cells = [e.id, e.description];
+      for (const h of hypotheses) {
+        const cell = matrix[`${e.id}__${h.id}`];
+        cells.push(cell?.score || 'N', cell?.rationale || '');
+      }
+      return csvRow(cells);
+    }),
+  ];
+  downloadText(lines.join('\n'), `${project.title.replace(/\s+/g, '_')}_step9_matrix.csv`);
 }
 
 export function exportJSON(project) {

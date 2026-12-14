@@ -58,8 +58,8 @@ Results export to **Markdown** and **PDF** (via jsPDF).
 ### Install
 
 ```bash
-git clone https://github.com/markcocoscopas/bulkhead.git
-cd bulkhead
+git clone https://github.com/markcocoscopas/Bulkhead.git
+cd Bulkhead
 npm install
 ```
 

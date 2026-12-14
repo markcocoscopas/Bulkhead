@@ -5,10 +5,10 @@ type: software
 authors:
   - family-names: Copas
     given-names: Mark
-version: 0.1.0
+version: 1.0.0
 date-released: 2026-12-14
 license: MIT
-repository-code: "https://github.com/markcocoscopas/bulkhead"
+repository-code: "https://github.com/markcocoscopas/Bulkhead"
 abstract: >-
   A local-first analytical tool that enforces a structural separation between
   evidence generation (Constraint-Based Evidence Framework, CBEF) and hypothesis

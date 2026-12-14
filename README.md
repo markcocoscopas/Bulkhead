@@ -1,6 +1,8 @@
 # Bulkhead
 
-*A hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses. Formerly Bulkhead (Double-Blind Constraint and Hypothesis Evaluator).*
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25186681.svg)](https://doi.org/10.5281/zenodo.25186681)
+
+*A hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses. Formerly DBCHE (Double-Blind Constraint and Hypothesis Evaluator).*
 
 A local-first analytical tool that enforces a **structural separation between evidence generation and hypothesis evaluation**. Evidence is generated blind to the hypotheses; hypotheses are then evaluated blind to how the evidence was produced. The separation is made permanent and irreversible at a point in the workflow called **THE WALL**, so conclusions cannot be retrofitted to the evidence.
 

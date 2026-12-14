@@ -1,4 +1,4 @@
-const CACHE = 'dbche-v1';
+const CACHE = 'bulkhead-v1';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

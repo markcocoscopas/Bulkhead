@@ -1,6 +1,6 @@
 {
-  "name": "DBCHE — Double-Blind Constraint and Hypothesis Evaluator",
-  "short_name": "DBCHE",
+  "name": "Bulkhead — a hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses",
+  "short_name": "Bulkhead",
   "description": "Two-stage analytical tool enforcing structural separation between evidence generation (CBEF) and hypothesis evaluation (ACH)",
   "start_url": "/",
   "display": "standalone",

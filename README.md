@@ -1,4 +1,6 @@
-# DBCHE — Double-Blind Constraint and Hypothesis Evaluator
+# Bulkhead
+
+*A hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses. Formerly Bulkhead (Double-Blind Constraint and Hypothesis Evaluator).*
 
 A local-first analytical tool that enforces a **structural separation between evidence generation and hypothesis evaluation**. Evidence is generated blind to the hypotheses; hypotheses are then evaluated blind to how the evidence was produced. The separation is made permanent and irreversible at a point in the workflow called **THE WALL**, so conclusions cannot be retrofitted to the evidence.
 
@@ -56,8 +58,8 @@ Results export to **Markdown** and **PDF** (via jsPDF).
 ### Install
 
 ```bash
-git clone https://github.com/markcocoscopas/dbche.git
-cd dbche
+git clone https://github.com/markcocoscopas/bulkhead.git
+cd bulkhead
 npm install
 ```
 
@@ -122,4 +124,4 @@ src/
 
 ## Data & privacy
 
-DBCHE is fully client-side. Projects persist in the browser's IndexedDB on the local machine; nothing is transmitted to any server. Use the JSON export/import to move a project between machines or to back it up.
+Bulkhead is fully client-side. Projects persist in the browser's IndexedDB on the local machine; nothing is transmitted to any server. Use the JSON export/import to move a project between machines or to back it up.

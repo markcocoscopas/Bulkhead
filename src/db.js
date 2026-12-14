@@ -6,6 +6,8 @@ export { hashString, computeStage1Hash } from './integrity.js';
 // schemaVersion were saved by an earlier release and are treated as version 1.
 export const SCHEMA_VERSION = 2;
 
+// The database name is deliberately still 'dbche' (the tool's former name).
+// Changing it would hide every project already saved in users' browsers.
 export const db = new Dexie('dbche');
 
 db.version(1).stores({
@@ -155,19 +157,19 @@ export function migrateProject(project) {
   return migrated;
 }
 
-// Throws an Error with a user-readable message if `data` cannot be a DBCHE
+// Throws an Error with a user-readable message if `data` cannot be a Bulkhead
 // project. Does not check Stage 1 integrity: that is reported by verifyStage1.
 export function validateProjectFile(data) {
   if (!isPlainObject(data) || !isPlainObject(data.cbef) || !isPlainObject(data.ach)) {
-    throw new Error('Invalid DBCHE project file');
+    throw new Error('Invalid Bulkhead project file');
   }
   if (typeof data.schemaVersion === 'number' && data.schemaVersion > SCHEMA_VERSION) {
-    throw new Error(`This project was saved by a newer version of DBCHE (schema ${data.schemaVersion}). Update DBCHE to open it.`);
+    throw new Error(`This project was saved by a newer version of Bulkhead (schema ${data.schemaVersion}). Update Bulkhead to open it.`);
   }
   if (!Array.isArray(data.cbef.step6?.evidenceItems ?? [])) {
-    throw new Error('Invalid DBCHE project file: evidence items are malformed');
+    throw new Error('Invalid Bulkhead project file: evidence items are malformed');
   }
   if (!Array.isArray(data.auditLog ?? [])) {
-    throw new Error('Invalid DBCHE project file: audit log is malformed');
+    throw new Error('Invalid Bulkhead project file: audit log is malformed');
   }
 }

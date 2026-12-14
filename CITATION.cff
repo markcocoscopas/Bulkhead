@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use DBCHE in your research, please cite it using the metadata below."
-title: "DBCHE: Double-Blind Constraint and Hypothesis Evaluator"
+message: "If you use Bulkhead in your research, please cite it using the metadata below."
+title: "Bulkhead: a hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses"
 type: software
 authors:
   - family-names: Copas
@@ -8,7 +8,7 @@ authors:
 version: 0.1.0
 date-released: 2026-12-14
 license: MIT
-repository-code: "https://github.com/markcocoscopas/dbche"
+repository-code: "https://github.com/markcocoscopas/bulkhead"
 abstract: >-
   A local-first analytical tool that enforces a structural separation between
   evidence generation (Constraint-Based Evidence Framework, CBEF) and hypothesis

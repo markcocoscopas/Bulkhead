@@ -104,7 +104,7 @@ export function downloadStep1Template() {
     scopeExcluded: 'e.g. Interior chambers, subsidiary pyramids, associated temples',
     sourceRestriction: 'e.g. Orthodox published sources only',
   };
-  downloadText(JSON.stringify(json, null, 2), 'DBCHE_Step1_template.json', 'application/json');
+  downloadText(JSON.stringify(json, null, 2), 'Bulkhead_Step1_template.json', 'application/json');
 }
 
 export function importStep1(text) {
@@ -150,7 +150,7 @@ export function downloadStep2Template() {
       '200', 'Minimum viable rate',
     ]),
   ];
-  downloadText(lines.join('\n'), 'DBCHE_Step2_constraints_template.csv');
+  downloadText(lines.join('\n'), 'Bulkhead_Step2_constraints_template.csv');
 }
 
 export function importStep2(text) {
@@ -185,7 +185,7 @@ export function downloadStep5Template(constraints) {
     // One example row per constraint so the user just fills in the deficit columns
     ...constraints.map(c => csvRow([c.name, '', 'central', 'no', ''])),
   ];
-  downloadText(lines.join('\n'), 'DBCHE_Step5_bottlenecks_template.csv');
+  downloadText(lines.join('\n'), 'Bulkhead_Step5_bottlenecks_template.csv');
 }
 
 export function importStep5(text, constraints) {
@@ -232,7 +232,7 @@ export function downloadStep6Template() {
     csvRow(['CBEF-002', 'Labour requirement under aggressive scenario exceeds documented workforce estimates by 2.3x', 'Jones 2019 p.12', 'labour', 'medium']),
     csvRow(['CBEF-003', 'Copper chisel consumption rate implies logistically impossible supply volume', 'Author 2021 p.88', 'technological', 'high']),
   ];
-  downloadText(lines.join('\n'), 'DBCHE_Step6_evidence_template.csv');
+  downloadText(lines.join('\n'), 'Bulkhead_Step6_evidence_template.csv');
 }
 
 export function importStep6(text, existingCount = 0) {
@@ -265,7 +265,7 @@ export function downloadStep7Template() {
     csvRow(['H2', 'Extended timeframe hypothesis', 'Construction required significantly more time than Khufu\'s 23-year reign, implying pre- or post-reign work', 'Prior pharaoh contributed substantially; reign dates uncertain']),
     csvRow(['H3', 'Advanced technique hypothesis', 'Construction employed techniques not yet archaeologically attested, reducing workforce requirement', 'Techniques existed but left no archaeological trace']),
   ];
-  downloadText(lines.join('\n'), 'DBCHE_Step7_hypotheses_template.csv');
+  downloadText(lines.join('\n'), 'Bulkhead_Step7_hypotheses_template.csv');
 }
 
 export function importStep7(text) {
@@ -298,7 +298,7 @@ export function downloadStep8Template() {
     csvRow(['E-002', 'No ramp structure of sufficient scale has been found archaeologically', 'Hawass 2010 p.78', 'negative', 'no', '']),
     csvRow(['E-003', 'Alternative ramp reconstruction proposes internal spiral — contested by majority', 'Houdin 2006', 'archaeological', 'yes', 'CL-1']),
   ];
-  downloadText(lines.join('\n'), 'DBCHE_Step8_additional_evidence_template.csv');
+  downloadText(lines.join('\n'), 'Bulkhead_Step8_additional_evidence_template.csv');
 }
 
 export function importStep8(text, existingCount = 0) {
@@ -346,7 +346,7 @@ export function downloadStep9Template(evidenceItems, hypotheses) {
     '# Fill in each score and rationale column. Rationale is required for every cell before the matrix can be locked.',
     '# Delete comment lines (starting with #) before importing.',
   ].join('\n');
-  downloadText(legend + '\n' + header + '\n' + rows.join('\n'), 'DBCHE_Step9_matrix_template.csv');
+  downloadText(legend + '\n' + header + '\n' + rows.join('\n'), 'Bulkhead_Step9_matrix_template.csv');
 }
 
 export function importStep9(text, evidenceItems, hypotheses) {

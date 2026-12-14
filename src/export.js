@@ -86,7 +86,7 @@ export function generateMarkdown(project, integrity = null) {
   lines.push('---');
   lines.push('');
   lines.push('## Methodology');
-  lines.push('This report was generated using the CBEF→ACH Double-Blind Constraint and Hypothesis Evaluator (DBCHE). ');
+  lines.push('This report was generated using Bulkhead, a CBEF→ACH workflow. ');
   lines.push('Evidence was generated blind to hypotheses (Stage 1: CBEF), and hypotheses were evaluated blind to evidence source (Stage 2: ACH). ');
   lines.push('The wall between stages is enforced by the tool. See Copas (2026h, 2026k) for the underlying methodology.');
   lines.push('');
@@ -366,7 +366,7 @@ export function generatePDF(project, integrity = null) {
   addHRule();
   addLine('Methodology', 13, true, [50, 80, 180]);
   addLine(
-    'Generated using the CBEF->ACH Double-Blind Constraint and Hypothesis Evaluator (DBCHE). ' +
+    'Generated using Bulkhead, a CBEF->ACH workflow. ' +
     'Evidence was generated blind to hypotheses (Stage 1: CBEF), and hypotheses were evaluated blind to evidence source (Stage 2: ACH). ' +
     'See Copas (2026h, 2026k) for the underlying methodology.',
     9, false, [150, 150, 150]
@@ -559,14 +559,14 @@ export async function downloadMarkdown(project) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${project.title.replace(/\s+/g, '_')}_DBCHE.md`;
+  a.download = `${project.title.replace(/\s+/g, '_')}_Bulkhead.md`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
 export async function downloadPDF(project) {
   const doc = generatePDF(project, await verifyStage1(project));
-  doc.save(`${project.title.replace(/\s+/g, '_')}_DBCHE.pdf`);
+  doc.save(`${project.title.replace(/\s+/g, '_')}_Bulkhead.pdf`);
 }
 
 // ---------- Step 11: Sensitivity results export ----------
@@ -909,7 +909,7 @@ export function exportJSON(project) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${project.title.replace(/\s+/g, '_')}_DBCHE.json`;
+  a.download = `${project.title.replace(/\s+/g, '_')}_Bulkhead.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

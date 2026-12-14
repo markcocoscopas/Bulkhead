@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyProject, migrateProject, validateProjectFile, SCHEMA_VERSION } from './db.js';
+import { db, emptyProject, migrateProject, validateProjectFile, SCHEMA_VERSION } from './db.js';
 
 test('new projects carry the current schema version', () => {
   assert.equal(emptyProject().schemaVersion, SCHEMA_VERSION);
@@ -31,9 +31,9 @@ test('validateProjectFile accepts a well-formed project', () => {
 });
 
 test('validateProjectFile rejects malformed or foreign files', () => {
-  assert.throws(() => validateProjectFile(null), /Invalid DBCHE/);
-  assert.throws(() => validateProjectFile([]), /Invalid DBCHE/);
-  assert.throws(() => validateProjectFile({ cbef: {} }), /Invalid DBCHE/);
+  assert.throws(() => validateProjectFile(null), /Invalid Bulkhead/);
+  assert.throws(() => validateProjectFile([]), /Invalid Bulkhead/);
+  assert.throws(() => validateProjectFile({ cbef: {} }), /Invalid Bulkhead/);
   assert.throws(() => validateProjectFile({ cbef: { step6: { evidenceItems: 'x' } }, ach: {} }), /evidence items/);
   assert.throws(() => validateProjectFile({ cbef: {}, ach: {}, auditLog: 'x' }), /audit log/);
 });
@@ -57,4 +57,12 @@ test('a project locked by the previous release still opens and verifies after mi
   assert.equal(JSON.stringify(saved), before, 'migration must not mutate the stored object');
   assert.equal((await verifyStage1(migrated)).status, 'legacy_verified');
   assert.deepEqual(migrated.cbef.step6.evidenceItems, items);
+});
+
+test('the browser database keeps its original name so saved projects stay visible', () => {
+  // The tool was renamed from DBCHE to Bulkhead, but projects already saved in
+  // users' browsers live in a database called 'dbche'. Do not rename it without
+  // writing a migration that copies the data across.
+  assert.equal(db.name, 'dbche');
+  assert.equal(db.verno, 1);
 });

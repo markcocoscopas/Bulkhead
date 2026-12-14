@@ -86,7 +86,7 @@ export default function ProjectWorkspace({ initialProject, onBack }) {
           <Alert type="error">
             <strong>Stage 1 integrity check failed.</strong>{' '}
             {integrity.status === 'failed'
-              ? 'The evidence and analysis sealed at THE WALL no longer match the hash recorded when it was crossed. The file may have been edited outside DBCHE. Treat the Stage 1 results as unverified.'
+              ? 'The evidence and analysis sealed at THE WALL no longer match the hash recorded when it was crossed. The file may have been edited outside Bulkhead. Treat the Stage 1 results as unverified.'
               : 'Stage 1 is locked but no integrity hash was recorded, so it cannot be verified.'}
           </Alert>
         </div>

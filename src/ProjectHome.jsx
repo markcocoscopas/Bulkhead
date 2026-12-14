@@ -67,9 +67,9 @@ export default function ProjectHome({ onOpen }) {
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-3 mb-4">
             <span className="text-4xl">⚡</span>
-            <h1 className="text-4xl font-bold text-white">DBCHE</h1>
+            <h1 className="text-4xl font-bold text-white">Bulkhead</h1>
           </div>
-          <p className="text-xl text-gray-300 mb-2">Double-Blind Constraint and Hypothesis Evaluator</p>
+          <p className="text-xl text-gray-300 mb-2">A hash-sealed, constraint-first workflow for Analysis of Competing Hypotheses</p>
           <p className="text-sm text-gray-500 max-w-xl mx-auto">
             A two-stage analytical tool enforcing structural separation between evidence generation (CBEF) and hypothesis evaluation (ACH). Evidence is generated blind to hypotheses; hypotheses are evaluated blind to evidence source.
           </p>

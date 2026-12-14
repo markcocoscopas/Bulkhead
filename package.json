@@ -1,5 +1,5 @@
 {
-  "name": "dbche",
+  "name": "bulkhead",
   "private": true,
   "version": "0.1.0",
   "type": "module",

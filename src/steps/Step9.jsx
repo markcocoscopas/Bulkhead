@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Card, Button, StepHeader, Alert, Badge } from '../components/ui';
+import { Card, Button, StepHeader, Alert } from '../components/ui';
 import { SCORE_COLORS, SCORES, SCORE_DESCRIPTIONS } from '../components/ui';
-import { scoreVal, computeTotals, rankHypotheses } from '../sensitivity';
+import { computeTotals, rankHypotheses } from '../sensitivity';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep9Template, importStep9 } from '../importEngine';
 
@@ -97,7 +97,7 @@ export default function Step9({ project, onUpdate }) {
     });
   };
 
-  const confirmMatrixImport = ({ matrix: importedMatrix, importedCount }) => {
+  const confirmMatrixImport = ({ matrix: importedMatrix }) => {
     onUpdate({
       ...project,
       ach: {

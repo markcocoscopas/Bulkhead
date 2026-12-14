@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // ui.jsx deliberately exports shared constants next to its components.
+    files: ['src/components/ui.jsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

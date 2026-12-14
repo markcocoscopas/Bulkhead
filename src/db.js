@@ -1,5 +1,11 @@
 import Dexie from 'dexie';
 
+export { hashString, computeStage1Hash } from './integrity.js';
+
+// Bump when the shape of a stored project changes. Projects without a
+// schemaVersion were saved by an earlier release and are treated as version 1.
+export const SCHEMA_VERSION = 2;
+
 export const db = new Dexie('dbche');
 
 db.version(1).stores({
@@ -19,7 +25,8 @@ export async function createProject(meta) {
 }
 
 export async function loadProject(id) {
-  return db.projects.get(id);
+  const p = await db.projects.get(id);
+  return p ? migrateProject(p) : p;
 }
 
 export async function saveProject(project) {
@@ -27,7 +34,8 @@ export async function saveProject(project) {
 }
 
 export async function listProjects() {
-  return db.projects.orderBy('updatedAt').reverse().toArray();
+  const all = await db.projects.orderBy('updatedAt').reverse().toArray();
+  return all.map(migrateProject);
 }
 
 export async function deleteProject(id) {
@@ -38,6 +46,7 @@ export async function deleteProject(id) {
 
 export function emptyProject(meta = {}) {
   return {
+    schemaVersion: SCHEMA_VERSION,
     title: meta.title || 'Untitled Project',
     author: meta.author || '',
     domain: '',
@@ -46,6 +55,7 @@ export function emptyProject(meta = {}) {
       locked: false,
       lockedAt: null,
       lockedHash: null,
+      lockedHashScope: null,
       step1: {
         locked: false,
         domain: '',
@@ -120,15 +130,44 @@ export function addAuditEntry(project, action, detail = '') {
   };
 }
 
-// --- hash ---
+// --- migration and import validation ---
 
-export async function hashString(str) {
-  const buf = new TextEncoder().encode(str);
-  const digest = await crypto.subtle.digest('SHA-256', buf);
-  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-export async function computeStage1Hash(project) {
-  const payload = JSON.stringify(project.cbef.step6.evidenceItems);
-  return hashString(payload);
+// Fill in any fields a project saved by an earlier release lacks, without
+// changing values that are already present.
+function fillDefaults(target, defaults) {
+  const out = { ...target };
+  for (const [k, d] of Object.entries(defaults)) {
+    if (out[k] === undefined) out[k] = d;
+    else if (isPlainObject(d) && isPlainObject(out[k])) out[k] = fillDefaults(out[k], d);
+  }
+  return out;
+}
+
+export function migrateProject(project) {
+  const migrated = fillDefaults(project, emptyProject());
+  // A project that predates schemaVersion is version 1; it now has every
+  // current field, so it can be marked current.
+  migrated.schemaVersion = SCHEMA_VERSION;
+  return migrated;
+}
+
+// Throws an Error with a user-readable message if `data` cannot be a DBCHE
+// project. Does not check Stage 1 integrity: that is reported by verifyStage1.
+export function validateProjectFile(data) {
+  if (!isPlainObject(data) || !isPlainObject(data.cbef) || !isPlainObject(data.ach)) {
+    throw new Error('Invalid DBCHE project file');
+  }
+  if (typeof data.schemaVersion === 'number' && data.schemaVersion > SCHEMA_VERSION) {
+    throw new Error(`This project was saved by a newer version of DBCHE (schema ${data.schemaVersion}). Update DBCHE to open it.`);
+  }
+  if (!Array.isArray(data.cbef.step6?.evidenceItems ?? [])) {
+    throw new Error('Invalid DBCHE project file: evidence items are malformed');
+  }
+  if (!Array.isArray(data.auditLog ?? [])) {
+    throw new Error('Invalid DBCHE project file: audit log is malformed');
+  }
 }

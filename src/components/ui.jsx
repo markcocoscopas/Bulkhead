@@ -42,7 +42,7 @@ export function Input({ label, value, onChange, placeholder = '', required = fal
   );
 }
 
-export function Textarea({ label, value, onChange, placeholder = '', rows = 4, required = false, minLength = 0, className = '' }) {
+export function Textarea({ label, value, onChange, placeholder = '', rows = 4, required = false, minLength = 0, className = '', disabled = false }) {
   const tooShort = minLength > 0 && value.length > 0 && value.length < minLength;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
@@ -53,7 +53,8 @@ export function Textarea({ label, value, onChange, placeholder = '', rows = 4, r
         placeholder={placeholder}
         rows={rows}
         required={required}
-        className={`bg-gray-800 border rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-y ${tooShort ? 'border-red-500' : 'border-gray-600'}`}
+        disabled={disabled}
+        className={`bg-gray-800 border rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-y disabled:opacity-60 disabled:cursor-not-allowed ${tooShort ? 'border-red-500' : 'border-gray-600'}`}
       />
       {minLength > 0 && (
         <div className="flex justify-between text-xs">

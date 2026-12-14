@@ -213,7 +213,7 @@ const SCENARIO_OPTIONS = [
   { value: 'aggressive', label: 'Aggressive' },
 ];
 
-function TestH({ project, allEvidence, hypotheses, degrade, setDegrade, onSaveRun, savedRuns, onDeleteRun }) {
+function TestH({ project, degrade, setDegrade, onSaveRun, savedRuns, onDeleteRun }) {
   const constraints = project.cbef.step2.constraints || [];
   const constraintOptions = [
     { value: '', label: '— select constraint —' },

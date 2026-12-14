@@ -1,5 +1,5 @@
 import { Card, StepHeader, Alert, Textarea, Badge } from '../components/ui';
-import { computeDiagnosticity, scoreVal } from '../sensitivity';
+import { computeDiagnosticity } from '../sensitivity';
 import { SCORE_COLORS } from '../components/ui';
 
 export default function Step10({ project, onUpdate }) {
@@ -82,9 +82,7 @@ export default function Step10({ project, onUpdate }) {
                       </td>
                       <td className="py-1.5">
                         <div className="flex gap-1">
-                          {hypotheses.map((h, hi) => {
-                            const sv = d.scores[hi];
-                            const scoreKey = sv === 0 ? 'N' : sv === 1 ? 'I' : 'II';
+                          {hypotheses.map((h) => {
                             const cell = matrix[`${d.id}__${h.id}`];
                             const displayScore = cell?.score || '—';
                             return (
@@ -123,7 +121,7 @@ export default function Step10({ project, onUpdate }) {
   );
 }
 
-function DiagItem({ d, rank, hypotheses, allEvidence, type }) {
+function DiagItem({ d, rank, allEvidence, type }) {
   const item = allEvidence.find(e => e.id === d.id);
   return (
     <div className="border border-gray-700 rounded-lg p-3">

@@ -1,9 +1,8 @@
 import { Card, Button, StepHeader, Alert, Badge } from '../components/ui';
 import { computeTotals, rankHypotheses, computeDiagnosticity } from '../sensitivity';
-import { SCORE_COLORS } from '../components/ui';
 import { downloadMarkdown, downloadPDF, exportJSON } from '../export';
 
-export default function Step12({ project, onUpdate }) {
+export default function Step12({ project }) {
   const step9Locked = project.ach.step9.locked;
   const hypotheses = project.ach.step7.hypotheses || [];
   const allEvidence = [
@@ -198,7 +197,7 @@ export default function Step12({ project, onUpdate }) {
   );
 }
 
-function IrreducibleCore({ project, allEvidence, hypotheses, sensitivityResults }) {
+function IrreducibleCore({ project, allEvidence, hypotheses }) {
   const matrix = project.ach.step9.matrix || {};
   const hIds = hypotheses.map(h => h.id);
   const eIds = allEvidence.map(e => e.id);

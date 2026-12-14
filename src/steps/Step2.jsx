@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, Button, Input, Textarea, Select, StepHeader, Alert, Badge } from '../components/ui';
+import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../components/ui';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep2Template, importStep2 } from '../importEngine';
 
@@ -36,10 +36,6 @@ export default function Step2({ project, onUpdate }) {
 
   const updateConstraint = (id, field, val) => {
     setConstraints(s.constraints.map(c => c.id === id ? { ...c, [field]: val } : c));
-  };
-
-  const updateParam = (id, scenario, field, val) => {
-    setConstraints(s.constraints.map(c => c.id === id ? { ...c, [scenario]: { ...c[scenario], [field]: val } } : c));
   };
 
   const removeConstraint = (id) => {

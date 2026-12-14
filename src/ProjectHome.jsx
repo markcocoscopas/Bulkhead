@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, Button, Input, Alert } from './components/ui';
-import { listProjects, createProject, deleteProject, db } from './db';
+import { listProjects, createProject, deleteProject, db, migrateProject, validateProjectFile } from './db';
+import { verifyStage1 } from './integrity.js';
 
 export default function ProjectHome({ onOpen }) {
   const [projects, setProjects] = useState([]);
@@ -35,8 +36,16 @@ export default function ProjectHome({ onOpen }) {
     try {
       const text = await file.text();
       const data = JSON.parse(text);
-      if (!data.cbef || !data.ach) throw new Error('Invalid DBCHE project file');
-      const id = await db.projects.add({ ...data, id: undefined, createdAt: Date.now(), updatedAt: Date.now() });
+      validateProjectFile(data);
+      const migrated = migrateProject(data);
+      // Imported projects are accepted even if Stage 1 fails verification, so a
+      // damaged file can still be inspected, but the failure is logged and the
+      // workspace shows a warning for as long as the mismatch remains.
+      const integrity = await verifyStage1(migrated);
+      if (integrity.status === 'failed' || integrity.status === 'missing_hash') {
+        migrated.auditLog = [...(migrated.auditLog || []), { ts: Date.now(), action: 'Import: Stage 1 integrity check did not pass', detail: integrity.status }];
+      }
+      const id = await db.projects.add({ ...migrated, id: undefined, createdAt: Date.now(), updatedAt: Date.now() });
       const imported = await db.projects.get(id);
       setProjects(ps => [imported, ...ps]);
       onOpen(imported);

@@ -1,16 +1,6 @@
-import { useState } from 'react';
 import { Card, Button, Input, Textarea, StepHeader, Alert } from '../components/ui';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep1Template, importStep1 } from '../importEngine';
-
-const CATEGORIES = [
-  { value: 'material', label: 'Material' },
-  { value: 'labour', label: 'Labour' },
-  { value: 'time', label: 'Time' },
-  { value: 'logistical', label: 'Logistical' },
-  { value: 'environmental', label: 'Environmental' },
-  { value: 'technological', label: 'Technological' },
-];
 
 export default function Step1({ project, onUpdate }) {
   const s = project.cbef.step1;

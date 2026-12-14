@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { saveProject } from './db';
+import { verifyStage1 } from './integrity.js';
 import StepNav from './components/StepNav';
 import Step1 from './steps/Step1';
 import Step2 from './steps/Step2';
@@ -14,7 +15,7 @@ import Step9 from './steps/Step9';
 import Step10 from './steps/Step10';
 import Step11 from './steps/Step11';
 import Step12 from './steps/Step12';
-import { Button } from './components/ui';
+import { Button, Alert } from './components/ui';
 import { exportJSON } from './export';
 
 const STEP_MAP = {
@@ -28,9 +29,24 @@ export default function ProjectWorkspace({ initialProject, onBack }) {
   const [currentStep, setCurrentStep] = useState(initialStep(initialProject));
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState(null);
+  const [integrity, setIntegrity] = useState(null);
+
+  // Re-verify Stage 1 against the hash recorded at THE WALL on open and after
+  // every change, so a mismatch is shown for as long as it exists.
+  useEffect(() => {
+    let cancelled = false;
+    verifyStage1(project).then(r => { if (!cancelled) setIntegrity(r); });
+    return () => { cancelled = true; };
+  }, [project]);
+
+  const wasLocked = useRef(!!initialProject.cbef?.locked);
 
   const handleUpdate = useCallback(async (updated) => {
     setProject(updated);
+    // Auto-advance to THE WALL the moment Step 6 locks Stage 1.
+    const nowLocked = !!updated.cbef?.locked;
+    if (nowLocked && !wasLocked.current) setCurrentStep(step => (step === 6 ? 'WALL' : step));
+    wasLocked.current = nowLocked;
     setSaving(true);
     try {
       await saveProject(updated);
@@ -39,13 +55,6 @@ export default function ProjectWorkspace({ initialProject, onBack }) {
       setSaving(false);
     }
   }, []);
-
-  // Auto-advance to WALL after step 6 locks
-  useEffect(() => {
-    if (project.cbef?.locked && currentStep === 6) {
-      setCurrentStep('WALL');
-    }
-  }, [project.cbef?.locked]);
 
   const StepComponent = STEP_MAP[currentStep];
 
@@ -70,6 +79,17 @@ export default function ProjectWorkspace({ initialProject, onBack }) {
           <Button variant="ghost" size="sm" onClick={() => exportJSON(project)}>↓ Backup</Button>
         </div>
       </header>
+
+      {(integrity?.status === 'failed' || integrity?.status === 'missing_hash') && (
+        <div className="px-6 pt-4">
+          <Alert type="error">
+            <strong>Stage 1 integrity check failed.</strong>{' '}
+            {integrity.status === 'failed'
+              ? 'The evidence and analysis sealed at THE WALL no longer match the hash recorded when it was crossed. The file may have been edited outside DBCHE. Treat the Stage 1 results as unverified.'
+              : 'Stage 1 is locked but no integrity hash was recorded, so it cannot be verified.'}
+          </Alert>
+        </div>
+      )}
 
       {/* Body */}
       <div className="flex flex-1 overflow-hidden">

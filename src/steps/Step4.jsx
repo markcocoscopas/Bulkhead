@@ -3,15 +3,20 @@ import { Card, StepHeader, Alert, Textarea, Badge } from '../components/ui';
 export default function Step4({ project, onUpdate }) {
   const s = project.cbef.step4;
   const step3Locked = project.cbef.step3.locked;
+  // Stage 1 is sealed at THE WALL, so these notes are read-only from then on.
+  const frozen = !!project.cbef.locked;
   const constraints = project.cbef.step2.constraints || [];
 
   const updateNotes = (v) => {
+    if (frozen) return;
     onUpdate({ ...project, cbef: { ...project.cbef, step4: { ...s, userNotes: v } } });
   };
 
   return (
     <div className="space-y-6">
-      <StepHeader number={4} title="Bounded Scenario Modelling" locked={false} stage={1} />
+      <StepHeader number={4} title="Bounded Scenario Modelling" locked={frozen} stage={1} />
+
+      {frozen && <Alert type="success">Step 4 is sealed with the rest of Stage 1 at THE WALL and can no longer be edited.</Alert>}
 
       {!step3Locked && <Alert type="warn">Complete and lock Step 3 before scenario modelling.</Alert>}
 
@@ -65,12 +70,15 @@ export default function Step4({ project, onUpdate }) {
               onChange={updateNotes}
               placeholder="Record your analysis: which constraints show surpluses or deficits under each scenario? Which scenarios make the claim feasible / infeasible?"
               rows={6}
+              disabled={frozen}
             />
           </Card>
 
-          <Alert type="info">
-            Step 4 does not lock. Proceed to Step 5 when your analysis is complete. Your notes will be included in the export.
-          </Alert>
+          {!frozen && (
+            <Alert type="info">
+              Step 4 does not lock on its own; it is sealed with the rest of Stage 1 at THE WALL. Proceed to Step 5 when your analysis is complete. Your notes will be included in the export.
+            </Alert>
+          )}
         </>
       )}
     </div>

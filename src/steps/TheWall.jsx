@@ -1,8 +1,17 @@
+import { useState, useEffect } from 'react';
 import { Card, Alert, Badge } from '../components/ui';
+import { verifyStage1, describeIntegrity } from '../integrity.js';
 
 export default function TheWall({ project }) {
   const cbef = project.cbef;
   const items = cbef.step6.evidenceItems || [];
+  const [integrity, setIntegrity] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    verifyStage1(project).then(r => { if (!cancelled) setIntegrity(r); });
+    return () => { cancelled = true; };
+  }, [project]);
 
   return (
     <div className="space-y-8">
@@ -28,6 +37,12 @@ export default function TheWall({ project }) {
             <div className="flex justify-between items-start">
               <span className="text-gray-400">Integrity hash</span>
               <code className="text-xs text-amber-300 ml-4 text-right break-all">{cbef.lockedHash}</code>
+            </div>
+            <div className="flex justify-between items-start">
+              <span className="text-gray-400">Integrity check</span>
+              <span className={`text-xs ml-4 text-right ${integrity?.status === 'failed' || integrity?.status === 'missing_hash' ? 'text-red-400' : 'text-emerald-400'}`}>
+                {integrity ? describeIntegrity(integrity) : 'Checking…'}
+              </span>
             </div>
           </div>
         </Card>

@@ -79,7 +79,7 @@ export default function Step7({ project, onUpdate }) {
           )}
 
           <div className="space-y-3">
-            {s.hypotheses.map((h, i) => (
+            {s.hypotheses.map((h) => (
               <Card key={h.id} className={editing === h.id ? 'border-violet-600' : ''}>
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">

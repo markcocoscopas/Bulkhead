@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { scoreVal } from './sensitivity.js';
+import { verifyStage1, describeIntegrity } from './integrity.js';
 
 // Bug 1: Scoring legend, included before every matrix
 const SCORING_LEGEND = `Scoring Key:
@@ -52,6 +52,7 @@ function sanitizePDFText(str) {
     .replace(/≤/g, '<=')          // less-or-equal
     .replace(/°/g, 'deg')         // degree sign
     .replace(/µ/g, 'u')           // micro sign
+    // eslint-disable-next-line no-control-regex -- intentional: replaces anything outside Latin-1 for the PDF font
     .replace(/[^\x00-\xFF]/g, '?');    // remaining non-Latin-1 → ?
   return s;
 }
@@ -70,7 +71,7 @@ function mdCell(str) {
   return String(str || '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
-export function generateMarkdown(project) {
+export function generateMarkdown(project, integrity = null) {
   const { cbef, ach, auditLog, title, author } = project;
   const cMap = constraintLabelMap(project);
   const lines = [];
@@ -144,7 +145,8 @@ export function generateMarkdown(project) {
   lines.push('');
   if (cbef.lockedHash) {
     lines.push(`**Stage 1 lock hash:** \`${cbef.lockedHash}\`  `);
-    lines.push(`**Locked at:** ${cbef.lockedAt ? new Date(cbef.lockedAt).toISOString() : '—'}`);
+    lines.push(`**Locked at:** ${cbef.lockedAt ? new Date(cbef.lockedAt).toISOString() : '—'}  `);
+    if (integrity) lines.push(`**Stage 1 integrity at export:** ${describeIntegrity(integrity)}`);
   }
   lines.push('');
 
@@ -291,7 +293,7 @@ export function generateMarkdown(project) {
   return lines.join('\n');
 }
 
-export function generatePDF(project) {
+export function generatePDF(project, integrity = null) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const margin = 15;
   const pageW = doc.internal.pageSize.getWidth();
@@ -416,6 +418,7 @@ export function generatePDF(project) {
   if (cbef.lockedHash) {
     y += 2;
     addLine(`Stage 1 lock hash: ${cbef.lockedHash}`, 7, false, [100, 100, 100]);
+    if (integrity) addLine(`Stage 1 integrity at export: ${describeIntegrity(integrity)}`, 7, false, [100, 100, 100]);
   }
 
   // Stage 2
@@ -549,8 +552,8 @@ export function generatePDF(project) {
   return doc;
 }
 
-export function downloadMarkdown(project) {
-  const md = generateMarkdown(project);
+export async function downloadMarkdown(project) {
+  const md = generateMarkdown(project, await verifyStage1(project));
   const blob = new Blob([md], { type: 'text/markdown' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -560,8 +563,8 @@ export function downloadMarkdown(project) {
   URL.revokeObjectURL(url);
 }
 
-export function downloadPDF(project) {
-  const doc = generatePDF(project);
+export async function downloadPDF(project) {
+  const doc = generatePDF(project, await verifyStage1(project));
   doc.save(`${project.title.replace(/\s+/g, '_')}_DBCHE.pdf`);
 }
 

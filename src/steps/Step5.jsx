@@ -23,6 +23,8 @@ function emptyBottleneck(constraints) {
 export default function Step5({ project, onUpdate }) {
   const s = project.cbef.step5;
   const step3Locked = project.cbef.step3.locked;
+  // Stage 1 is sealed at THE WALL, so bottlenecks are read-only from then on.
+  const frozen = !!project.cbef.locked;
   const constraints = project.cbef.step2.constraints || [];
   const [showForm, setShowForm] = useState(false);
   const [draft, setDraft] = useState(null);
@@ -30,6 +32,7 @@ export default function Step5({ project, onUpdate }) {
   const constraintOptions = constraints.map(c => ({ value: c.id, label: c.name }));
 
   const setBottlenecks = (bottlenecks) => {
+    if (frozen) return;
     onUpdate({ ...project, cbef: { ...project.cbef, step5: { ...s, bottlenecks } } });
   };
 
@@ -55,8 +58,8 @@ export default function Step5({ project, onUpdate }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <StepHeader number={5} title="Bottleneck Identification" locked={false} stage={1} />
-        <ImportPanel
+        <StepHeader number={5} title="Bottleneck Identification" locked={frozen} stage={1} />
+        {!frozen && <ImportPanel
           label="bottlenecks"
           onDownloadTemplate={() => {
             if (!constraints.length) throw new Error('Add constraints in Step 2 before downloading the bottleneck template.');
@@ -77,8 +80,10 @@ export default function Step5({ project, onUpdate }) {
               {d.length > 5 && <li className="text-gray-500">…and {d.length - 5} more</li>}
             </ul>
           )}
-        />
+        />}
       </div>
+
+      {frozen && <Alert type="success">Step 5 is sealed with the rest of Stage 1 at THE WALL and can no longer be edited.</Alert>}
 
       {!step3Locked && <Alert type="warn">Complete Steps 3 and 4 before identifying bottlenecks.</Alert>}
 
@@ -95,6 +100,7 @@ export default function Step5({ project, onUpdate }) {
               onChange={v => onUpdate({ ...project, cbef: { ...project.cbef, step5: { ...s, userNotes: v } } })}
               placeholder="Summarise which constraints are bottlenecks and why…"
               rows={4}
+              disabled={frozen}
             />
           </Card>
 
@@ -111,18 +117,20 @@ export default function Step5({ project, onUpdate }) {
                     <p className="text-sm text-gray-300">Deficit magnitude: <span className="font-mono text-orange-200">{b.deficitMagnitude}</span></p>
                     {b.notes && <p className="text-xs text-gray-400">{b.notes}</p>}
                   </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => { setDraft({ ...b, editing: true }); setShowForm(true); }} className="text-gray-400 hover:text-white text-sm">Edit</button>
-                    <button onClick={() => removeBottleneck(b.id)} className="text-red-400 hover:text-red-300 text-sm">✕</button>
-                  </div>
+                  {!frozen && (
+                    <div className="flex gap-2">
+                      <button onClick={() => { setDraft({ ...b, editing: true }); setShowForm(true); }} className="text-gray-400 hover:text-white text-sm">Edit</button>
+                      <button onClick={() => removeBottleneck(b.id)} className="text-red-400 hover:text-red-300 text-sm">✕</button>
+                    </div>
+                  )}
                 </div>
               </Card>
             ))}
           </div>
 
-          <Button onClick={startAdd} variant="secondary">+ Add Bottleneck</Button>
+          {!frozen && <Button onClick={startAdd} variant="secondary">+ Add Bottleneck</Button>}
 
-          {showForm && draft && (
+          {!frozen && showForm && draft && (
             <Card className="border border-orange-700">
               <h3 className="font-semibold text-orange-300 mb-4">{draft.editing ? 'Edit Bottleneck' : 'New Bottleneck'}</h3>
               <div className="space-y-3">
@@ -164,7 +172,7 @@ export default function Step5({ project, onUpdate }) {
             </Card>
           )}
 
-          <Alert type="info">Step 5 does not lock. Proceed to Step 6 when your analysis is ready.</Alert>
+          {!frozen && <Alert type="info">Step 5 does not lock on its own; it is sealed with the rest of Stage 1 at THE WALL. Proceed to Step 6 when your analysis is ready.</Alert>}
         </>
       )}
     </div>

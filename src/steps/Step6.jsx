@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card, Button, Input, Select, StepHeader, Alert, Badge } from '../components/ui';
-import { computeStage1Hash, addAuditEntry } from '../db';
+import { addAuditEntry } from '../db';
+import { computeStage1Hash, STAGE1_HASH_SCOPE } from '../integrity.js';
 import ImportPanel from '../components/ImportPanel';
 import { downloadStep6Template, importStep6 } from '../importEngine';
 
@@ -62,7 +63,7 @@ export default function Step6({ project, onUpdate }) {
     const hash = await computeStage1Hash(preLocked);
     const withHash = {
       ...preLocked,
-      cbef: { ...preLocked.cbef, locked: true, lockedAt: now, lockedHash: hash },
+      cbef: { ...preLocked.cbef, locked: true, lockedAt: now, lockedHash: hash, lockedHashScope: STAGE1_HASH_SCOPE },
     };
     const withAudit = addAuditEntry(withHash, 'Stage 1 (CBEF) LOCKED — THE WALL', `hash: ${hash.slice(0, 16)}… | ${s.evidenceItems?.length || 0} evidence items`);
     onUpdate(withAudit);

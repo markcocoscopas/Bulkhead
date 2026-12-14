@@ -335,10 +335,10 @@ export function downloadStep9Template(evidenceItems, hypotheses) {
   const header = csvRow(['evidence_id', 'evidence_description', ...hCols]);
   const rows = evidenceItems.map(e => {
     const cells = [e.id, e.description];
-    for (const h of hypotheses) {
+    hypotheses.forEach(() => {
       cells.push('N'); // default score
       cells.push('');  // empty rationale placeholder
-    }
+    });
     return csvRow(cells);
   });
   const legend = [
@@ -366,7 +366,6 @@ export function importStep9(text, evidenceItems, hypotheses) {
   }
   const rawHeaders = rows[headerIdx].map(h => h.trim().toLowerCase());
   // Detect hypothesis columns: look for hypothesis IDs in headers
-  const hIds = hypotheses.map(h => h.id.toLowerCase());
   const matrix = {};
   let importedCount = 0;
   let skippedCount = 0;
